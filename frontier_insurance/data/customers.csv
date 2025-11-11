@@ -1,0 +1,11 @@
+customer_id,name,age,address,credit_score,prior_claims_count,years_claim_free,occupation,marital_status
+CUST001,Alice Johnson,34,123 Maple St Seattle WA,750,0,5,Software Engineer,Married
+CUST002,Robert Chen,42,456 Oak Ave Portland OR,680,2,1,Teacher,Married
+CUST003,Maria Garcia,28,789 Pine Rd San Francisco CA,720,0,3,Marketing Manager,Single
+CUST004,James Wilson,55,321 Elm Dr Los Angeles CA,590,4,0,Construction Worker,Married
+CUST005,Sarah Thompson,31,654 Cedar Ln Denver CO,800,0,8,Financial Analyst,Single
+CUST006,Michael Brown,47,987 Birch Ct Phoenix AZ,640,3,2,Sales Representative,Divorced
+CUST007,Jennifer Lee,38,147 Spruce Way Austin TX,770,1,4,Nurse,Married
+CUST008,David Martinez,29,258 Willow Blvd Miami FL,710,0,2,Graphic Designer,Single
+CUST009,Lisa Anderson,52,369 Ash Terr Boston MA,620,2,1,Retail Manager,Married
+CUST010,Christopher Taylor,45,741 Redwood Ave Chicago IL,690,1,3,Accountant,Married

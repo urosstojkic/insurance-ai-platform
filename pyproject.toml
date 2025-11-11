@@ -1,0 +1,39 @@
+[project]
+name = "insurance-ai-platform"
+version = "1.0.0"
+description = "AI-powered insurance platform with multi-agent workflows"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    {name = "Your Name", email = "your.email@example.com"}
+]
+keywords = ["ai", "agents", "insurance", "workflow", "automation"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+dependencies = [
+    "azure-ai-agent-framework>=0.1.0",
+    "azure-ai-openai",
+    "openai>=1.0.0",
+    "pydantic>=2.0.0",
+    "python-dotenv",
+]
+
+[project.optional-dependencies]
+dev = [
+    "jupyter",
+    "ipykernel",
+    "pytest",
+]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["frontier_insurance", "underwriting", "claims_single", "claims_batch"]
