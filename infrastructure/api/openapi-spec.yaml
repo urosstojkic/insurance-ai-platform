@@ -1,0 +1,561 @@
+openapi: 3.0.3
+info:
+  title: Frontier Insurance API
+  description: |
+    AI-powered insurance platform API for processing new business applications, 
+    claims, quotes, and policy management. Optimized for Microsoft 365 Copilot 
+    and Copilot Studio integration.
+  version: 2.0.0
+  contact:
+    name: Frontier Insurance API Support
+    email: api-support@frontierinsurance.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://{functionAppName}.azurewebsites.net/api
+    description: Azure Functions Production
+    variables:
+      functionAppName:
+        default: frontier-func-prod
+        description: Azure Function App name
+  - url: http://localhost:7071/api
+    description: Local Development
+
+tags:
+  - name: New Business
+    description: Insurance application and policy issuance workflows
+  - name: Claims
+    description: Claims processing from FNOL to settlement
+  - name: Quotes
+    description: Quote generation without policy creation
+  - name: Policies
+    description: Policy management and lookup
+  - name: Health
+    description: API health and status
+
+paths:
+  /new-business:
+    post:
+      tags:
+        - New Business
+      summary: Process new insurance application
+      description: |
+        Complete workflow from quote generation to policy issuance.
+        Includes fraud detection, underwriting, pricing, and billing.
+      operationId: createNewBusiness
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewBusinessRequest'
+            examples:
+              autoInsurance:
+                summary: Auto Insurance Application
+                value:
+                  customer_name: "Alice Johnson"
+                  coverage_type: "Auto"
+                  coverage_amount: 100000
+                  deductible: 1000
+              homeInsurance:
+                summary: Home Insurance Application
+                value:
+                  customer_name: "Bob Smith"
+                  coverage_type: "Home"
+                  coverage_amount: 500000
+                  deductible: 2500
+      responses:
+        '200':
+          description: Application processed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewBusinessResponse'
+              examples:
+                approved:
+                  summary: Application Approved
+                  value:
+                    success: true
+                    policy_number: "POL-2025-001234"
+                    decision: "APPROVE"
+                    risk_tier: "Low"
+                    annual_premium: 1500
+                    monthly_premium: 135
+                    effective_date: "2025-01-01"
+                    message: "Policy successfully issued"
+                    workflow_execution_id: "exec-123"
+                declined:
+                  summary: Application Declined
+                  value:
+                    success: false
+                    decision: "DECLINE"
+                    reason: "Excessive prior claims history"
+                    message: "Application declined"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security:
+        - AzureAD: [insurance.write]
+        - ApiKey: []
+
+  /claims:
+    post:
+      tags:
+        - Claims
+      summary: Process insurance claim
+      description: |
+        Complete claims workflow from FNOL intake to settlement decision.
+        Includes fraud detection and claims adjudication.
+      operationId: processClaim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimRequest'
+            examples:
+              autoAccident:
+                summary: Auto Accident Claim
+                value:
+                  policy_number: "POL-2025-001234"
+                  claim_description: "Rear-end collision at stoplight"
+                  incident_date: "2024-11-10"
+                  estimated_damage: 3500
+      responses:
+        '200':
+          description: Claim processed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Policy not found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security:
+        - AzureAD: [insurance.write]
+        - ApiKey: []
+
+  /claims/{claim_number}/status:
+    get:
+      tags:
+        - Claims
+      summary: Get claim status
+      description: Retrieve current status and details of an insurance claim
+      operationId: getClaimStatus
+      parameters:
+        - name: claim_number
+          in: path
+          required: true
+          description: Claim number (e.g., CLM-2025-001234)
+          schema:
+            type: string
+            pattern: '^CLM-\d{4}-\d{6}$'
+      responses:
+        '200':
+          description: Claim status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimStatusResponse'
+        '404':
+          description: Claim not found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security:
+        - AzureAD: [insurance.read]
+        - ApiKey: []
+
+  /quotes:
+    post:
+      tags:
+        - Quotes
+      summary: Generate insurance quote
+      description: |
+        Generate a quote without creating a policy.
+        User can accept quote later to start application process.
+      operationId: generateQuote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequest'
+      responses:
+        '200':
+          description: Quote generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security:
+        - AzureAD: [insurance.read]
+        - ApiKey: []
+
+  /policies/{policy_number}:
+    get:
+      tags:
+        - Policies
+      summary: Get policy details
+      description: Retrieve detailed information about an insurance policy
+      operationId: getPolicy
+      parameters:
+        - name: policy_number
+          in: path
+          required: true
+          description: Policy number (e.g., POL-2025-001234)
+          schema:
+            type: string
+            pattern: '^POL-\d{4}-\d{6}$'
+      responses:
+        '200':
+          description: Policy details retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyResponse'
+        '404':
+          description: Policy not found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security:
+        - AzureAD: [insurance.read]
+        - ApiKey: []
+
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Check API health and status
+      operationId: healthCheck
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+                  version:
+                    type: string
+                    example: "2.0.0"
+                  timestamp:
+                    type: string
+                    format: date-time
+      security: []
+
+components:
+  schemas:
+    NewBusinessRequest:
+      type: object
+      required:
+        - customer_name
+        - coverage_type
+      properties:
+        customer_name:
+          type: string
+          description: Full name of the customer
+          example: "Alice Johnson"
+        coverage_type:
+          type: string
+          enum: [Auto, Home, Life, Health]
+          description: Type of insurance coverage
+          example: "Auto"
+        coverage_amount:
+          type: integer
+          minimum: 10000
+          maximum: 10000000
+          description: Coverage amount in dollars
+          example: 100000
+        deductible:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: Deductible amount in dollars
+          example: 1000
+
+    NewBusinessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: Whether the application was successful
+        policy_number:
+          type: string
+          description: Generated policy number
+          example: "POL-2025-001234"
+        decision:
+          type: string
+          enum: [APPROVE, DECLINE, REFER]
+          description: Underwriting decision
+        risk_tier:
+          type: string
+          enum: [Low, Medium, High, Unacceptable]
+          description: Risk classification
+        annual_premium:
+          type: number
+          format: float
+          description: Annual premium amount
+          example: 1500.00
+        monthly_premium:
+          type: number
+          format: float
+          description: Monthly premium amount
+          example: 135.00
+        effective_date:
+          type: string
+          format: date
+          description: Policy effective date
+        message:
+          type: string
+          description: Human-readable result message
+        workflow_execution_id:
+          type: string
+          description: Unique workflow execution identifier
+        details:
+          type: object
+          properties:
+            quote_id:
+              type: string
+            fraud_score:
+              type: integer
+            discounts_applied:
+              type: array
+              items:
+                type: string
+            discount_percentage:
+              type: integer
+
+    ClaimRequest:
+      type: object
+      required:
+        - policy_number
+        - claim_description
+        - incident_date
+      properties:
+        policy_number:
+          type: string
+          pattern: '^POL-\d{4}-\d{6}$'
+          description: Policy number for the claim
+          example: "POL-2025-001234"
+        claim_description:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: Detailed description of the claim
+          example: "Rear-end collision at stoplight, minor bumper damage"
+        incident_date:
+          type: string
+          format: date
+          description: Date when incident occurred
+          example: "2024-11-10"
+        estimated_damage:
+          type: number
+          format: float
+          minimum: 0
+          description: Estimated damage amount
+          example: 3500.00
+
+    ClaimResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        claim_number:
+          type: string
+          example: "CLM-2025-001234"
+        decision:
+          type: string
+          enum: [APPROVE, PARTIAL_APPROVE, DENY, INVESTIGATE]
+        settlement_amount:
+          type: number
+          format: float
+        deductible_applied:
+          type: number
+          format: float
+        payment_timeline:
+          type: string
+          example: "3-5 business days"
+        message:
+          type: string
+        workflow_execution_id:
+          type: string
+        details:
+          type: object
+          properties:
+            fraud_score:
+              type: integer
+            severity:
+              type: string
+            routing:
+              type: string
+
+    ClaimStatusResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        claim_number:
+          type: string
+        status:
+          type: string
+          enum: [Reported, Registered, Investigating, Approved, Denied, Settled, Closed]
+        decision:
+          type: string
+        settlement_amount:
+          type: number
+          format: float
+        payment_date:
+          type: string
+          format: date
+        payment_status:
+          type: string
+        message:
+          type: string
+
+    QuoteRequest:
+      type: object
+      required:
+        - customer_name
+        - coverage_type
+        - coverage_amount
+      properties:
+        customer_name:
+          type: string
+          example: "Bob Smith"
+        coverage_type:
+          type: string
+          enum: [Auto, Home, Life, Health]
+        coverage_amount:
+          type: integer
+          example: 500000
+        property_address:
+          type: string
+          description: Required for Home insurance
+          example: "123 Oak Ave, Portland, OR"
+
+    QuoteResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        quote_id:
+          type: string
+        annual_premium:
+          type: number
+          format: float
+        monthly_premium:
+          type: number
+          format: float
+        risk_classification:
+          type: string
+          enum: [Preferred, Standard, Substandard, Declined]
+        coverage_details:
+          type: array
+          items:
+            type: string
+        quote_expiration_date:
+          type: string
+          format: date
+        next_steps:
+          type: string
+
+    PolicyResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        policy_number:
+          type: string
+        customer_name:
+          type: string
+        coverage_type:
+          type: string
+        coverage_amount:
+          type: number
+        annual_premium:
+          type: number
+          format: float
+        status:
+          type: string
+          enum: [Quote, Pending, Active, Lapsed, Cancelled, Expired]
+        effective_date:
+          type: string
+          format: date
+        expiration_date:
+          type: string
+          format: date
+        next_payment_due:
+          type: string
+          format: date
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          description: Error code
+        message:
+          type: string
+          description: Human-readable error message
+        details:
+          type: object
+          description: Additional error details
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  securitySchemes:
+    AzureAD:
+      type: oauth2
+      description: Azure Active Directory OAuth2
+      flows:
+        implicit:
+          authorizationUrl: https://login.microsoftonline.com/common/oauth2/v2.0/authorize
+          scopes:
+            insurance.read: Read insurance data
+            insurance.write: Create and modify insurance data
+    ApiKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: API key for simple authentication
+
+security:
+  - AzureAD: [insurance.read, insurance.write]
+  - ApiKey: []
