@@ -36,6 +36,22 @@ param enableAzureSQL bool = false
 @description('Enable Application Insights')
 param enableApplicationInsights bool = true
 
+@description('Enable Azure Container Apps deployment')
+param enableContainerApps bool = true
+
+@description('Container image for the application')
+param containerImage string = 'mcr.microsoft.com/azuredocs/containerapps-helloworld:latest'
+
+@description('Container registry server')
+param containerRegistry string = ''
+
+@description('Container registry username')
+param containerRegistryUsername string = ''
+
+@description('Container registry password')
+@secure()
+param containerRegistryPassword string = ''
+
 // ================================================================
 // Variables
 // ================================================================
@@ -48,14 +64,16 @@ var namingConvention = {
   cosmosAccount: '${resourcePrefix}-cosmos-${uniqueSuffix}'
   sqlServer: '${resourcePrefix}-sql-${uniqueSuffix}'
   sqlDatabase: 'frontier-insurance-${environment}'
-  storageAccount: '${resourcePrefix}storage${uniqueSuffix}'
-  keyVault: '${resourcePrefix}-kv-${uniqueSuffix}'
+  storageAccount: 'st${take(uniqueSuffix, 11)}${take(environment, 3)}'
+  keyVault: 'kv-${take(uniqueSuffix, 13)}-${take(environment, 3)}'
   appInsights: '${resourcePrefix}-insights-${environment}'
   logAnalytics: '${resourcePrefix}-logs-${environment}'
   serviceBus: '${resourcePrefix}-sb-${uniqueSuffix}'
   eventGrid: '${resourcePrefix}-events-${environment}'
   functionApp: '${resourcePrefix}-func-${environment}'
   apiManagement: '${resourcePrefix}-apim-${environment}'
+  containerAppsEnv: '${resourcePrefix}-cae-${environment}'
+  containerApp: '${resourcePrefix}-app-${environment}'
 }
 
 // ================================================================
@@ -180,6 +198,32 @@ module functionApp 'modules/function-app.bicep' = {
   ]
 }
 
+// Azure Container Apps (for AI Agent workflows)
+module containerApps 'modules/container-apps.bicep' = if (enableContainerApps) {
+  scope: resourceGroup
+  name: 'container-apps-deployment'
+  params: {
+    environmentName: namingConvention.containerAppsEnv
+    containerAppName: namingConvention.containerApp
+    location: location
+    logAnalyticsWorkspaceId: enableApplicationInsights ? logAnalytics.outputs.workspaceId : ''
+    applicationInsightsConnectionString: enableApplicationInsights ? applicationInsights.outputs.connectionString : ''
+    keyVaultName: namingConvention.keyVault
+    containerImage: containerImage
+    containerRegistry: containerRegistry
+    containerRegistryUsername: containerRegistryUsername
+    containerRegistryPassword: containerRegistryPassword
+    targetPort: 8000
+    minReplicas: 1
+    maxReplicas: 10
+  }
+  dependsOn: [
+    logAnalytics
+    applicationInsights
+    keyVault
+  ]
+}
+
 // ================================================================
 // Outputs
 // ================================================================
@@ -189,10 +233,14 @@ output cosmosDBEndpoint string = enableCosmosDB ? cosmosDB.outputs.endpoint : ''
 output sqlServerFqdn string = enableAzureSQL ? sqlDatabase.outputs.serverFqdn : ''
 output storageAccountName string = storageAccount.outputs.storageAccountName
 output keyVaultUri string = keyVault.outputs.keyVaultUri
+output keyVaultName string = namingConvention.keyVault
 output serviceBusNamespace string = serviceBus.outputs.namespaceName
 output eventGridTopicEndpoint string = eventGrid.outputs.topicEndpoint
 output functionAppName string = functionApp.outputs.functionAppName
 output applicationInsightsConnectionString string = enableApplicationInsights ? applicationInsights.outputs.connectionString : ''
+output containerAppUrl string = enableContainerApps ? containerApps.outputs.containerAppUrl : ''
+output containerAppFqdn string = enableContainerApps ? containerApps.outputs.containerAppFqdn : ''
+output containerAppIdentityPrincipalId string = enableContainerApps ? containerApps.outputs.containerAppIdentityPrincipalId : ''
 
 // ================================================================
 // Deployment Instructions

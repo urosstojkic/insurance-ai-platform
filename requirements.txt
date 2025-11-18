@@ -5,14 +5,22 @@ agent-framework-core>=1.0.0b251108
 agent-framework-azure-ai>=1.0.0b251108
 agent-framework-devui>=1.0.0b251108
 
-# Data handling
+# Web framework and API
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
 pydantic>=2.0.0
+
+# Azure SDK
+azure-identity>=1.15.0
+azure-keyvault-secrets>=4.7.0
+azure-cosmos>=4.5.0
+
+# Data handling
 python-dotenv>=1.0.0
 
 # Azure dependencies (automatically installed with agent-framework-azure-ai)
 # azure-ai-projects>=1.0.0b11
 # azure-ai-agents==1.2.0b5
-# azure-identity>=1,<2
 # openai>=1.99.0
 
 # Optional: Jupyter for experimentation

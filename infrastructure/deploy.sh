@@ -175,14 +175,27 @@ EOF
 configure_secrets() {
     log_info "Configuring Key Vault secrets..."
     
-    # Get Key Vault name
-    KEY_VAULT_NAME=$(az deployment sub show --name "$DEPLOYMENT_NAME" --query "properties.outputs.keyVaultUri.value" -o tsv | cut -d'/' -f3 | cut -d'.' -f1)
+    # Get Key Vault name from URI or directly from deployment
+    if [ -n "$KEY_VAULT_URI" ]; then
+        KEY_VAULT_NAME=$(echo "$KEY_VAULT_URI" | cut -d'/' -f3 | cut -d'.' -f1)
+    fi
+    
+    # Fallback: get directly from resource group
+    if [ -z "$KEY_VAULT_NAME" ] && [ -n "$RESOURCE_GROUP" ]; then
+        KEY_VAULT_NAME=$(az keyvault list --resource-group "$RESOURCE_GROUP" --query "[0].name" -o tsv)
+    fi
     
     if [ -z "$KEY_VAULT_NAME" ]; then
         log_error "Could not determine Key Vault name"
+        log_warn "List Key Vaults in resource group:"
+        if [ -n "$RESOURCE_GROUP" ]; then
+            az keyvault list --resource-group "$RESOURCE_GROUP" --query "[].name" -o tsv
+        fi
         return 1
     fi
     
+    log_info "Key Vault Name: $KEY_VAULT_NAME"
+    log_warn ""
     log_warn "Please set the following secrets in Key Vault manually:"
     log_warn "  az keyvault secret set --vault-name $KEY_VAULT_NAME --name 'AzureOpenAIKey' --value '<your-key>'"
     log_warn "  az keyvault secret set --vault-name $KEY_VAULT_NAME --name 'CosmosDBKey' --value '<cosmos-key>'"

@@ -22,7 +22,7 @@ from agent_framework import AgentExecutorResponse, WorkflowBuilder, WorkflowCont
 from agent_framework.azure import AzureOpenAIChatClient
 from dotenv import load_dotenv
 
-from models import (
+from frontier_insurance.models import (
     ClaimSettlement,
     FraudAssessment,
     Invoice,
