@@ -1,0 +1,198 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Frontier Insurance Claims API",
+    "description": "AI-powered insurance claims processing and quoting API",
+    "version": "1.0.0"
+  },
+  
+  "servers": [
+    {
+      "url": "https://frontier-app-dev.blueflower-611629b9.westus2.azurecontainerapps.io/api",
+      "description": "Production API"
+    }
+  ],
+  
+  "paths": {
+    "/claims/process": {
+      "post": {
+        "operationId": "processClaim",
+        "summary": "Process insurance claim",
+        "description": "Process a complete insurance claim from FNOL to settlement using AI agents. Returns workflow ID for tracking.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "description": "Claim description or FNOL narrative"
+                  },
+                  "policy_number": {
+                    "type": "string",
+                    "description": "Policy number"
+                  },
+                  "customer_name": {
+                    "type": "string",
+                    "description": "Policyholder name"
+                  }
+                },
+                "required": ["description"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Claim processing initiated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workflow_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    
+    "/quotes/generate": {
+      "post": {
+        "operationId": "generateQuote",
+        "summary": "Generate insurance quote",
+        "description": "Generate a comprehensive insurance quote using AI underwriting agents. Returns quote details and premium.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "customer_name": {
+                    "type": "string",
+                    "description": "Customer name"
+                  },
+                  "coverage_type": {
+                    "type": "string",
+                    "enum": ["Auto", "Home", "Life", "Health", "Business", "Umbrella"],
+                    "description": "Type of insurance coverage"
+                  },
+                  "coverage_amount": {
+                    "type": "number",
+                    "description": "Coverage amount in dollars"
+                  },
+                  "customer_info": {
+                    "type": "object",
+                    "description": "Additional customer details"
+                  }
+                },
+                "required": ["customer_name", "coverage_type", "coverage_amount"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Quote generated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workflow_id": {
+                      "type": "string"
+                    },
+                    "quote_number": {
+                      "type": "string"
+                    },
+                    "annual_premium": {
+                      "type": "number"
+                    },
+                    "risk_classification": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    
+    "/workflows/{workflow_id}": {
+      "get": {
+        "operationId": "getWorkflowStatus",
+        "summary": "Get workflow status",
+        "description": "Retrieve the status and results of a workflow execution.",
+        "parameters": [
+          {
+            "name": "workflow_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Workflow execution ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workflow status retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workflow_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "result": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  
+  "components": {
+    "securitySchemes": {
+      "ManagedIdentity": {
+        "type": "oauth2",
+        "flows": {
+          "implicit": {
+            "authorizationUrl": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+            "scopes": {
+              "api://frontier-insurance/.default": "Access Frontier Insurance API"
+            }
+          }
+        }
+      }
+    }
+  },
+  
+  "security": [
+    {
+      "ManagedIdentity": []
+    }
+  ]
+}

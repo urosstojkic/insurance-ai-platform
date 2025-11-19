@@ -1,0 +1,39 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.16",
+  "version": "1.0.0",
+  "id": "frontier-insurance-claims-plugin",
+  "packageName": "com.frontierinsurance.claims",
+  "developer": {
+    "name": "Frontier Insurance",
+    "websiteUrl": "https://frontierinsurance.com",
+    "privacyUrl": "https://frontierinsurance.com/privacy",
+    "termsOfUseUrl": "https://frontierinsurance.com/terms"
+  },
+  
+  "name": {
+    "short": "Frontier Claims",
+    "full": "Frontier Insurance Claims Processing"
+  },
+  
+  "description": {
+    "short": "AI-powered insurance claims processing",
+    "full": "Process insurance claims, generate quotes, and detect fraud using AI agents from Frontier Insurance. Streamline your insurance workflows with intelligent automation."
+  },
+  
+  "icons": {
+    "outline": "outline.png",
+    "color": "color.png"
+  },
+  
+  "accentColor": "#0078D4",
+  
+  "copilotExtensions": {
+    "plugins": [
+      {
+        "id": "frontier-claims-plugin",
+        "file": "frontier-claims.json"
+      }
+    ]
+  }
+}

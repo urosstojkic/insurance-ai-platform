@@ -1,0 +1,227 @@
+# Claims Processing Workflow Configuration for AI Foundry
+
+name: frontier-claims-processing
+version: 1.0.0
+description: Complete claims processing workflow from FNOL to settlement and payment
+
+metadata:
+  author: Frontier Insurance
+  category: Insurance/Claims
+  tags:
+    - claims
+    - workflow
+    - fnol
+    - settlement
+  created: 2024-11-19
+  updated: 2024-11-19
+
+agents:
+  - id: claims_intake
+    name: frontier-claims-intake
+    version: 1.0.0
+    role: Initial claim validation and routing
+    
+  - id: fraud_detection
+    name: frontier-fraud-detection
+    version: 1.0.0
+    role: Fraud risk assessment
+    
+  - id: claims_adjuster
+    name: frontier-claims-adjuster
+    version: 1.0.0
+    role: Claim investigation and settlement
+    
+  - id: billing_payment
+    name: frontier-billing-payment
+    version: 1.0.0
+    role: Payment processing
+
+workflow_steps:
+  - step: 1
+    name: load_claim_report
+    type: executor
+    description: Load FNOL report and initialize workflow
+    
+  - step: 2
+    name: claims_intake
+    type: agent
+    agent_id: claims_intake
+    condition: null
+    
+  - step: 3
+    name: validate_claim
+    type: executor
+    description: Check if claim is valid and complete
+    condition: claim_is_valid
+    
+  - step: 4
+    name: fraud_detection
+    type: agent
+    agent_id: fraud_detection
+    condition: claim_is_valid
+    
+  - step: 5
+    name: check_fraud_risk
+    type: executor
+    description: Verify fraud risk is acceptable
+    condition: fraud_acceptable
+    
+  - step: 6
+    name: claims_adjuster
+    type: agent
+    agent_id: claims_adjuster
+    condition: fraud_acceptable
+    
+  - step: 7
+    name: payment_processing
+    type: agent
+    agent_id: billing_payment
+    condition: claim_approved
+    
+  - step: 8
+    name: save_results
+    type: executor
+    description: Save final claim processing results
+
+conditions:
+  claim_is_valid:
+    description: Check if claim is valid and completeness score >= 70
+    evaluation: |
+      return (
+        intake_result.is_valid and 
+        intake_result.completeness_score >= 70
+      )
+  
+  fraud_acceptable:
+    description: Check if fraud risk score < 80
+    evaluation: |
+      return fraud_result.fraud_risk_score < 80
+  
+  claim_approved:
+    description: Check if claim was approved or partially approved
+    evaluation: |
+      return settlement_result.decision in ["APPROVE", "PARTIAL_APPROVE"]
+
+input_schema:
+  type: object
+  properties:
+    claim_description:
+      type: string
+      description: Description of the claim/loss
+    policy_number:
+      type: string
+      description: Policy number
+      pattern: "^POL-\\d{4}-\\d{5}$"
+    customer_name:
+      type: string
+      description: Policyholder name
+    incident_date:
+      type: string
+      format: date
+    estimated_amount:
+      type: number
+      description: Estimated loss amount
+  required:
+    - claim_description
+
+output_schema:
+  type: object
+  properties:
+    workflow_id:
+      type: string
+    claim_number:
+      type: string
+    decision:
+      type: string
+      enum: [APPROVE, PARTIAL_APPROVE, DENY, INVESTIGATE]
+    settlement_amount:
+      type: number
+    fraud_score:
+      type: integer
+    payment_id:
+      type: string
+    status:
+      type: string
+      enum: [completed, failed, investigating]
+
+state_management:
+  enabled: true
+  persistence: cosmos_db
+  checkpoint_interval: 2
+  checkpoints:
+    - after_intake
+    - after_fraud_check
+    - after_settlement
+  
+recovery:
+  enabled: true
+  retry_policy:
+    max_retries: 3
+    backoff: exponential
+    initial_delay: 5
+
+performance:
+  average_execution_time: 20-40 seconds
+  max_concurrent_workflows: 1000
+  timeout: 120 seconds
+
+# Agents used in this workflow
+agents_used:
+  - frontier-claims-intake
+  - frontier-fraud-detection
+  - frontier-claims-adjuster
+  - frontier-billing
+
+ai_foundry:
+  project_id: ""
+  workspace_id: ""
+  workflow_id: frontier-claims-processing
+  discoverable: true
+  shareable: true
+  versioning: true
+
+deployment:
+  environments:
+    - development
+    - staging
+    - production
+  
+  triggers:
+    - type: api
+      endpoint: /api/claims/process
+    - type: event
+      source: cosmos_db
+      container: claims
+    - type: schedule
+      cron: "0 */6 * * *"  # Process batches every 6 hours
+
+integration:
+  copilot_studio:
+    enabled: true
+    action_name: ProcessClaim
+    action_description: Process an insurance claim from FNOL to settlement
+  
+  m365_copilot:
+    enabled: true
+    plugin_name: frontier-claims
+    commands:
+      - "Process claim"
+      - "Submit insurance claim"
+      - "File a claim"
+
+monitoring:
+  enabled: true
+  metrics:
+    - workflow_duration
+    - step_durations
+    - success_rate
+    - fraud_detection_rate
+    - settlement_amounts
+  
+  alerts:
+    - condition: avg_duration > 60
+      severity: warning
+    - condition: fraud_score > 80
+      severity: high
+    - condition: failure_rate > 0.05
+      severity: critical

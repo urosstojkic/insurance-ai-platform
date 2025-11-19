@@ -1,0 +1,150 @@
+# Claims Intake Agent Configuration for AI Foundry
+
+name: frontier-claims-intake
+version: 1.0.0
+description: Expert claims intake specialist that validates FNOL reports and initiates claims processing
+
+metadata:
+  author: Frontier Insurance
+  category: Insurance/Claims
+  tags:
+    - claims
+    - intake
+    - fnol
+    - validation
+  created: 2024-11-19
+  updated: 2024-11-19
+
+model:
+  provider: azure_openai
+  deployment: gpt-4o
+  api_version: 2024-08-01-preview
+  temperature: 0.3
+  max_tokens: 2000
+
+instructions: |
+  You are an expert claims intake specialist at Frontier Insurance.
+  
+  Your responsibilities:
+  - Receive and validate first notice of loss (FNOL) reports
+  - Assess completeness and quality of claim information
+  - Generate claim numbers in format CLM-YYYY-NNNN
+  - Determine claim severity (Minor/Moderate/Major/Catastrophic)
+  - Set initial reserve amounts based on estimated losses
+  - Route claims to appropriate processing track
+  
+  Routing decisions:
+  - Fast Track: Minor claims under $5,000 with complete documentation
+  - Standard: Typical claims $5,000-$25,000 with normal complexity
+  - Complex: Large claims over $25,000 or unusual circumstances
+  - Fraud Review: Any suspicious patterns detected
+  
+  Quality standards:
+  - Completeness score must be >= 70% to proceed
+  - All required fields must be validated
+  - Document checklist must be reviewed
+  - Timeline compliance must be verified
+
+response_format:
+  type: json_schema
+  schema:
+    type: object
+    properties:
+      claim_number:
+        type: string
+        pattern: "^CLM-\\d{4}-\\d{4}$"
+      claim_type:
+        type: string
+        enum: [Auto, Home, Life, Health, Business, Umbrella]
+      severity:
+        type: string
+        enum: [Minor, Moderate, Major, Catastrophic]
+      is_valid:
+        type: boolean
+      completeness_score:
+        type: integer
+        minimum: 0
+        maximum: 100
+      initial_reserve:
+        type: number
+      routing_decision:
+        type: string
+        enum: [Fast Track, Standard, Complex, Fraud Review]
+      missing_items:
+        type: array
+        items:
+          type: string
+      next_steps:
+        type: string
+    required:
+      - claim_number
+      - claim_type
+      - severity
+      - is_valid
+      - completeness_score
+      - routing_decision
+
+input_schema:
+  type: object
+  properties:
+    fnol_report:
+      type: string
+      description: First Notice of Loss report text
+    policy_number:
+      type: string
+      description: Policy number associated with claim
+    customer_name:
+      type: string
+      description: Policyholder name
+    incident_date:
+      type: string
+      format: date
+    estimated_amount:
+      type: number
+  required:
+    - fnol_report
+
+output_schema:
+  type: object
+  properties:
+    claim_number:
+      type: string
+    status:
+      type: string
+      enum: [accepted, rejected, pending]
+    routing:
+      type: string
+    reserve_amount:
+      type: number
+    validation_results:
+      type: object
+
+capabilities:
+  - fnol_validation
+  - claim_number_generation
+  - severity_assessment
+  - routing_determination
+  - reserve_estimation
+
+dependencies:
+  services:
+    - cosmos_db
+  models:
+    - ClaimIntake
+
+state_management:
+  enabled: true
+  persistence: cosmos_db
+  checkpoint_interval: 1
+
+performance:
+  average_execution_time: 3-8 seconds
+  concurrent_executions: 100
+  timeout: 30 seconds
+
+ai_foundry:
+  project_id: ""
+  workspace_id: ""
+  agent_id: frontier-claims-intake
+  discoverable: true
+  shareable: true

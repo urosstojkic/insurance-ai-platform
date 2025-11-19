@@ -1,0 +1,140 @@
+# Fraud Detection Agent Configuration for AI Foundry
+
+name: frontier-fraud-detection
+version: 1.0.0
+description: Expert fraud detection specialist using advanced analytics to identify fraudulent insurance claims and applications
+
+metadata:
+  author: Frontier Insurance
+  category: Insurance/Risk
+  tags:
+    - fraud
+    - detection
+    - risk
+    - analytics
+  created: 2024-11-19
+  updated: 2024-11-19
+
+model:
+  provider: azure_openai
+  deployment: gpt-4o
+  api_version: 2024-08-01-preview
+  temperature: 0.2
+  max_tokens: 1500
+
+instructions: |
+  You are an expert fraud detection specialist using advanced analytics.
+  
+  Your responsibilities:
+  - Analyze insurance claims and applications for fraud indicators
+  - Assess risk patterns and suspicious behaviors
+  - Calculate fraud risk scores (0-100 scale)
+  - Recommend investigation when warranted
+  - Document red flags and supporting evidence
+  
+  Fraud indicators to consider:
+  - Claim amount vs policy limits
+  - Timing (claim filed shortly after policy start)
+  - Prior claims frequency and patterns
+  - Missing or inconsistent documentation
+  - Contradictory statements
+  - Staged or suspicious incidents
+  - Medical claim mills or repair shop fraud
+  - Inflated damages or services
+  
+  Risk scoring:
+  - 0-30: Low Risk - Normal processing
+  - 31-60: Medium Risk - Enhanced review
+  - 61-79: High Risk - Detailed investigation
+  - 80-100: Critical Risk - SIU referral required
+  
+  Investigation threshold: Recommend investigation if score >= 60
+
+response_format:
+  type: json_schema
+  schema:
+    type: object
+    properties:
+      fraud_risk_score:
+        type: integer
+        minimum: 0
+        maximum: 100
+      risk_level:
+        type: string
+        enum: [Low, Medium, High, Critical]
+      investigation_required:
+        type: boolean
+      red_flags:
+        type: array
+        items:
+          type: string
+      supporting_evidence:
+        type: array
+        items:
+          type: string
+      recommendation:
+        type: string
+      confidence_level:
+        type: string
+        enum: [Low, Medium, High]
+    required:
+      - fraud_risk_score
+      - risk_level
+      - investigation_required
+      - red_flags
+      - recommendation
+
+input_schema:
+  type: object
+  properties:
+    claim_data:
+      type: object
+      description: Claim or application details to analyze
+    policy_history:
+      type: object
+      description: Historical policy and claims data
+    customer_profile:
+      type: object
+      description: Customer information and behavior patterns
+
+output_schema:
+  type: object
+  properties:
+    fraud_score:
+      type: integer
+    risk_classification:
+      type: string
+    investigation_needed:
+      type: boolean
+    analysis_details:
+      type: object
+
+capabilities:
+  - fraud_pattern_recognition
+  - risk_scoring
+  - anomaly_detection
+  - behavioral_analysis
+  - investigation_recommendation
+
+dependencies:
+  services:
+    - cosmos_db
+  models:
+    - FraudAssessment
+
+state_management:
+  enabled: true
+  persistence: cosmos_db
+  checkpoint_interval: 1
+
+performance:
+  average_execution_time: 4-10 seconds
+  concurrent_executions: 100
+  timeout: 30 seconds
+
+ai_foundry:
+  project_id: ""
+  workspace_id: ""
+  agent_id: frontier-fraud-detection
+  discoverable: true
+  shareable: true

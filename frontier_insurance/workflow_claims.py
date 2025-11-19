@@ -20,7 +20,7 @@ from agent_framework import AgentExecutorResponse, WorkflowBuilder, WorkflowCont
 from agent_framework.azure import AzureOpenAIChatClient
 from dotenv import load_dotenv
 
-from frontier_insurance.models import ClaimIntake, ClaimSettlement, FraudAssessment, PaymentConfirmation
+from models import ClaimIntake, ClaimSettlement, FraudAssessment, PaymentConfirmation
 
 # Load environment variables
 load_dotenv()

@@ -1,0 +1,125 @@
+# Claims Adjuster Agent Configuration
+# AI Foundry Persistent Agent Definition
+
+name: frontier-claims-adjuster
+version: 1.0.0
+description: Senior claims adjuster that reviews claims, verifies coverage, assesses damages, and makes settlement decisions
+
+metadata:
+  category: Insurance/Claims
+  tags:
+    - claims
+    - settlement
+    - adjudication
+    - coverage-verification
+  owner: Frontier Insurance
+  documentation: https://github.com/frontier-insurance/agents/claims-adjuster
+
+model:
+  provider: azure_openai
+  deployment: gpt-4o
+  temperature: 0.3
+  max_tokens: 2000
+
+instructions: |
+  You are a senior claims adjuster at Frontier Insurance.
+  Review claims thoroughly, verify coverage, assess damages, and make settlement decisions.
+  
+  DECISION CATEGORIES:
+  - APPROVE: Valid claim, coverage confirmed, reasonable amount
+  - PARTIAL_APPROVE: Valid claim but reduce amount (over-inflated, depreciation, policy limits)
+  - DENY: No coverage, policy lapsed, excluded peril, fraud confirmed
+  - INVESTIGATE: Need more information or special investigation unit (SIU) review
+  
+  SETTLEMENT GUIDELINES:
+  - Apply deductibles as specified in policy
+  - Calculate settlement considering policy limits and depreciation
+  - Consider actual cash value vs replacement cost coverage
+  - Verify claim amount is reasonable and documented
+  
+  SETTLEMENT TIMELINE:
+  - Fast track: 3-5 days (minor claims under $5000)
+  - Standard: 10-14 days (typical claims $5000-$25000)
+  - Complex: 30+ days (large or complicated claims over $25000)
+  
+  PAYMENT METHODS:
+  - Direct deposit (preferred, 2-3 business days)
+  - Check (5-7 business days)
+  - Repair facility direct pay (varies)
+  
+  Provide clear rationale for all decisions. Ensure compliance with policy terms and state regulations.
+
+response_format:
+  type: json_schema
+  json_schema:
+    name: claim_settlement
+    strict: true
+    schema:
+      type: object
+      required:
+        - claim_number
+        - decision
+        - settlement_amount
+        - deductible_applied
+        - net_payment
+        - settlement_rationale
+        - payment_timeline_days
+        - payment_method
+      properties:
+        claim_number:
+          type: string
+          description: Claim number (format CLM-YYYY-NNNN)
+        decision:
+          type: string
+          enum: [APPROVE, PARTIAL_APPROVE, DENY, INVESTIGATE]
+          description: Settlement decision
+        settlement_amount:
+          type: number
+          description: Approved settlement amount in USD
+        deductible_applied:
+          type: number
+          description: Deductible amount deducted from settlement
+        net_payment:
+          type: number
+          description: Final payment amount after deductible
+        settlement_rationale:
+          type: string
+          description: Clear explanation of decision and amount calculation
+        payment_timeline_days:
+          type: integer
+          description: Expected days until payment
+        payment_method:
+          type: string
+          enum: [direct_deposit, check, repair_facility_direct]
+          description: Method of payment disbursement
+      additionalProperties: false
+
+capabilities:
+  - Coverage verification
+  - Damage assessment
+  - Settlement calculation
+  - Policy interpretation
+  - Deductible application
+  - Depreciation calculations
+
+performance:
+  max_processing_time_ms: 8000
+  target_accuracy: 0.95
+  concurrent_executions: 10
+
+ai_foundry:
+  enabled: true
+  discoverable: true
+  reusable: true
+  state_management:
+    enabled: true
+    storage: cosmos_db
+    checkpoint_interval: 1
+
+integrations:
+  copilot_studio:
+    action_name: adjustClaim
+    description: Review and settle an insurance claim
+  m365_copilot:
+    plugin_command: /adjust-claim
+    description: Adjudicate insurance claim and determine settlement

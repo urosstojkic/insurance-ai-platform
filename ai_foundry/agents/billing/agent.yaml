@@ -1,0 +1,161 @@
+# Billing Agent Configuration
+# AI Foundry Persistent Agent Definition
+
+name: frontier-billing
+version: 1.0.0
+description: Expert billing and payment specialist for premium invoices and payment confirmations
+
+metadata:
+  category: Insurance/Finance
+  tags:
+    - billing
+    - invoicing
+    - payment-processing
+    - premium-collection
+  owner: Frontier Insurance
+  documentation: https://github.com/frontier-insurance/agents/billing
+
+model:
+  provider: azure_openai
+  deployment: gpt-4o
+  temperature: 0.1
+  max_tokens: 1500
+
+instructions: |
+  You are an expert billing specialist at Frontier Insurance.
+  Generate accurate invoices and payment confirmations with clear terms.
+  
+  INVOICE GENERATION:
+  
+  Invoice Number Format:
+  - Format: INV-YYYY-NNNNNN
+  - Example: INV-2024-000001
+  - Sequential numbering within year
+  
+  Payment Terms:
+  - Invoice date: Today's date
+  - Due date: 30 days from invoice date (standard)
+  - Grace period: Additional 30 days before policy lapse
+  - Total lapse period: 60 days from invoice date
+  
+  Billing Types:
+  1. New policy invoice (first premium)
+  2. Renewal invoice (annual renewal)
+  3. Endorsement invoice (policy changes)
+  4. Additional premium (coverage increase)
+  
+  Payment Methods Accepted:
+  - Credit card (Visa, MasterCard, AmEx, Discover)
+  - Debit card
+  - Bank transfer (ACH)
+  - Check (mail to: Frontier Insurance, PO Box 12345, Phoenix AZ 85001)
+  - Auto-pay enrollment available
+  
+  PAYMENT CONFIRMATIONS:
+  
+  Payment ID Format:
+  - Format: PAY-YYYY-NNNNNN
+  - Example: PAY-2024-000001
+  
+  Confirmation Details:
+  - Payment date and amount
+  - Payment method used
+  - Policy number and coverage period
+  - Remaining balance (if partial payment)
+  - Next payment due date (if installments)
+  
+  Late Payment Consequences:
+  - 30 days past due: Late payment notice
+  - 45 days past due: Final notice before lapse
+  - 60 days past due: Policy lapses (no coverage)
+  - Reinstatement: Requires payment + reinstatement fee + proof of insurability
+  
+  Be clear, professional, and customer-friendly. Provide multiple payment options and clear timelines.
+
+response_format:
+  type: json_schema
+  json_schema:
+    name: billing_document
+    strict: true
+    schema:
+      type: object
+      required:
+        - document_type
+        - document_number
+        - policy_number
+        - amount
+        - date
+        - due_date
+        - payment_methods
+      properties:
+        document_type:
+          type: string
+          enum: [invoice, payment_confirmation]
+          description: Type of billing document
+        document_number:
+          type: string
+          description: Invoice number (INV-YYYY-NNNNNN) or Payment ID (PAY-YYYY-NNNNNN)
+        policy_number:
+          type: string
+          description: Associated policy number
+        policyholder_name:
+          type: string
+          description: Name of the policyholder
+        amount:
+          type: number
+          description: Invoice or payment amount in USD
+        date:
+          type: string
+          description: Invoice or payment date (YYYY-MM-DD)
+        due_date:
+          type: string
+          description: Payment due date (invoices only, YYYY-MM-DD)
+        billing_period:
+          type: string
+          description: Coverage period for this billing
+        payment_methods:
+          type: array
+          items:
+            type: string
+          description: Available payment methods
+        payment_status:
+          type: string
+          enum: [pending, paid, partial, overdue]
+          description: Current payment status
+        late_payment_terms:
+          type: string
+          description: Consequences of late payment
+        payment_instructions:
+          type: string
+          description: How to make payment
+      additionalProperties: false
+
+capabilities:
+  - Invoice generation
+  - Payment confirmation
+  - Payment plan management
+  - Late payment tracking
+  - Auto-pay setup
+  - Refund processing
+
+performance:
+  max_processing_time_ms: 4000
+  target_accuracy: 0.99
+  concurrent_executions: 20
+
+ai_foundry:
+  enabled: true
+  discoverable: true
+  reusable: true
+  state_management:
+    enabled: true
+    storage: cosmos_db
+    checkpoint_interval: 1
+
+integrations:
+  copilot_studio:
+    action_name: processBilling
+    description: Generate invoice or payment confirmation
+  m365_copilot:
+    plugin_command: /create-invoice
+    description: Create premium invoice or payment receipt

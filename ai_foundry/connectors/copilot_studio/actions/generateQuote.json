@@ -1,0 +1,74 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/actions/v1.0/schema.json",
+  "id": "generateQuote",
+  "name": "Generate Insurance Quote",
+  "description": "Generate a comprehensive insurance quote using AI underwriting agents",
+  
+  "type": "http",
+  "runtime": {
+    "type": "web_service",
+    "url": "https://frontier-app-dev.blueflower-611629b9.westus2.azurecontainerapps.io/api/quotes/generate",
+    "method": "POST",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "authentication": {
+      "type": "ManagedIdentity"
+    }
+  },
+  
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "customer_name": {
+        "type": "string",
+        "description": "Customer name",
+        "required": true
+      },
+      "coverage_type": {
+        "type": "string",
+        "description": "Type of insurance coverage (Auto, Home, Life, Health, Business, Umbrella)",
+        "required": true,
+        "enum": ["Auto", "Home", "Life", "Health", "Business", "Umbrella"]
+      },
+      "coverage_amount": {
+        "type": "number",
+        "description": "Desired coverage amount in dollars",
+        "required": true
+      },
+      "customer_info": {
+        "type": "object",
+        "description": "Additional customer information (age, address, credit score, etc.)",
+        "required": false
+      }
+    }
+  },
+  
+  "outputs": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "string",
+        "description": "Workflow execution ID for tracking"
+      },
+      "quote_number": {
+        "type": "string",
+        "description": "Generated quote number"
+      },
+      "annual_premium": {
+        "type": "number",
+        "description": "Annual premium amount"
+      },
+      "risk_classification": {
+        "type": "string",
+        "description": "Risk tier (Preferred, Standard, Substandard)"
+      }
+    }
+  },
+  
+  "sample_prompts": [
+    "Get a quote for auto insurance",
+    "How much for $500,000 life insurance?",
+    "Quote me for home insurance coverage"
+  ]
+}

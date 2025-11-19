@@ -1,0 +1,292 @@
+# New Business Workflow Configuration
+# Complete quote-to-policy issuance workflow
+
+name: frontier-new-business
+version: 1.0.0
+description: Complete new business workflow from quote generation to policy issuance and billing
+
+metadata:
+  category: Insurance/New Business
+  tags:
+    - quote-to-bind
+    - policy-issuance
+    - new-business
+    - sales
+  owner: Frontier Insurance
+  documentation: https://github.com/frontier-insurance/workflows/new-business
+
+workflow:
+  steps:
+    - id: step_1
+      name: load_customer_data
+      type: executor
+      description: Load customer profile and initiate quote request
+      next: step_2
+
+    - id: step_2
+      name: generate_quote
+      type: agent
+      agent: frontier-quote-agent
+      description: Generate insurance quote based on customer profile
+      input_mapping:
+        customer_profile: "{{workflow.input.customer_profile}}"
+        coverage_request: "{{workflow.input.coverage_request}}"
+      conditions:
+        - condition: quote_acceptable
+          next: step_3
+          description: Quote was not declined
+        - condition: quote_declined
+          next: step_end_declined
+          description: Quote was declined (unacceptable risk)
+
+    - id: step_3
+      name: fraud_screening
+      type: agent
+      agent: frontier-fraud-detection
+      description: Screen application for fraud indicators
+      input_mapping:
+        application_data: "{{step_2.output}}"
+        customer_data: "{{workflow.input.customer_profile}}"
+      conditions:
+        - condition: fraud_check_passed
+          next: step_4
+          description: Fraud risk is acceptable (< 80)
+        - condition: fraud_risk_high
+          next: step_end_fraud
+          description: Fraud risk too high (≥ 80)
+
+    - id: step_4
+      name: underwriting_review
+      type: agent
+      agent: frontier-underwriting
+      description: Comprehensive risk assessment and accept/decline decision
+      input_mapping:
+        quote_data: "{{step_2.output}}"
+        fraud_data: "{{step_3.output}}"
+        application_data: "{{workflow.input.customer_profile}}"
+      conditions:
+        - condition: underwriting_approved
+          next: step_5
+          description: Application approved by underwriting
+        - condition: underwriting_declined
+          next: step_end_underwriting
+          description: Application declined or referred
+
+    - id: step_5
+      name: calculate_pricing
+      type: agent
+      agent: frontier-pricing
+      description: Calculate final premium with applicable discounts
+      input_mapping:
+        quote_data: "{{step_2.output}}"
+        underwriting_data: "{{step_4.output}}"
+        risk_tier: "{{step_4.output.risk_tier}}"
+      next: step_6
+
+    - id: step_6
+      name: issue_policy
+      type: agent
+      agent: frontier-policy-admin
+      description: Generate and issue complete policy document
+      input_mapping:
+        quote_data: "{{step_2.output}}"
+        pricing_data: "{{step_5.output}}"
+        underwriting_data: "{{step_4.output}}"
+        customer_data: "{{workflow.input.customer_profile}}"
+      next: step_7
+
+    - id: step_7
+      name: generate_invoice
+      type: agent
+      agent: frontier-billing
+      description: Create first premium invoice
+      input_mapping:
+        policy_data: "{{step_6.output}}"
+        pricing_data: "{{step_5.output}}"
+      next: step_8
+
+    - id: step_8
+      name: save_results
+      type: executor
+      description: Save complete new business transaction record
+      input_mapping:
+        quote: "{{step_2.output}}"
+        fraud: "{{step_3.output}}"
+        underwriting: "{{step_4.output}}"
+        pricing: "{{step_5.output}}"
+        policy: "{{step_6.output}}"
+        invoice: "{{step_7.output}}"
+      next: step_end_success
+
+    - id: step_end_success
+      name: workflow_complete
+      type: terminal
+      status: success
+      output_mapping:
+        status: "approved_and_issued"
+        policy_number: "{{step_6.output.policy_number}}"
+        annual_premium: "{{step_5.output.final_annual_premium}}"
+        invoice_number: "{{step_7.output.document_number}}"
+
+    - id: step_end_declined
+      name: workflow_quote_declined
+      type: terminal
+      status: declined
+      output_mapping:
+        status: "quote_declined"
+        reason: "Unacceptable risk - quote declined"
+
+    - id: step_end_fraud
+      name: workflow_fraud_detected
+      type: terminal
+      status: declined
+      output_mapping:
+        status: "fraud_risk_high"
+        reason: "Application declined due to high fraud risk"
+
+    - id: step_end_underwriting
+      name: workflow_underwriting_declined
+      type: terminal
+      status: declined
+      output_mapping:
+        status: "underwriting_declined"
+        reason: "Application declined by underwriting"
+
+  conditions:
+    quote_acceptable:
+      type: expression
+      expression: "output.risk_classification != 'Declined'"
+      description: Quote was not declined
+
+    quote_declined:
+      type: expression
+      expression: "output.risk_classification == 'Declined'"
+      description: Quote was declined
+
+    fraud_check_passed:
+      type: expression
+      expression: "output.fraud_risk_score < 80"
+      description: Fraud risk acceptable
+
+    fraud_risk_high:
+      type: expression
+      expression: "output.fraud_risk_score >= 80"
+      description: Fraud risk too high
+
+    underwriting_approved:
+      type: expression
+      expression: "output.decision == 'APPROVE'"
+      description: Underwriting approved
+
+    underwriting_declined:
+      type: expression
+      expression: "output.decision != 'APPROVE'"
+      description: Underwriting declined or referred
+
+  input_schema:
+    type: object
+    required:
+      - customer_profile
+      - coverage_request
+    properties:
+      customer_profile:
+        type: object
+        description: Customer information and profile
+        properties:
+          name:
+            type: string
+          age:
+            type: integer
+          credit_score:
+            type: integer
+          occupation:
+            type: string
+          claims_history:
+            type: array
+            items:
+              type: object
+      coverage_request:
+        type: object
+        description: Requested coverage details
+        properties:
+          coverage_type:
+            type: string
+            enum: [Auto, Home, Life, Renters, Umbrella]
+          coverage_amount:
+            type: number
+          deductible:
+            type: number
+          additional_coverages:
+            type: array
+            items:
+              type: string
+
+  output_schema:
+    type: object
+    required:
+      - status
+    properties:
+      status:
+        type: string
+        enum: [approved_and_issued, quote_declined, fraud_risk_high, underwriting_declined]
+      policy_number:
+        type: string
+      annual_premium:
+        type: number
+      invoice_number:
+        type: string
+      reason:
+        type: string
+
+state_management:
+  enabled: true
+  storage: cosmos_db
+  checkpoints:
+    enabled: true
+    interval: 2  # Create checkpoint every 2 steps
+  recovery:
+    enabled: true
+    retry_policy:
+      max_retries: 3
+      backoff_type: exponential
+      initial_delay_ms: 1000
+
+ai_foundry:
+  enabled: true
+  discoverable: true
+  orchestration:
+    parallel_execution: false
+    timeout_ms: 300000  # 5 minutes total
+  monitoring:
+    track_performance: true
+    log_all_steps: true
+
+integrations:
+  copilot_studio:
+    action_name: ProcessNewBusiness
+    description: Complete new business application from quote to policy issuance
+    triggers:
+      - "I want to get an insurance quote"
+      - "Apply for new insurance policy"
+      - "Get auto insurance quote"
+      - "Buy home insurance"
+  
+  m365_copilot:
+    plugin_command: /new-policy
+    description: Process new insurance application end-to-end
+    examples:
+      - "@Frontier I need an auto insurance quote for a 35-year-old with excellent credit"
+      - "@Frontier Process new home insurance application for customer John Smith"
+
+agents_used:
+  - frontier-quote-agent
+  - frontier-fraud-detection
+  - frontier-underwriting
+  - frontier-pricing
+  - frontier-policy-admin
+  - frontier-billing
+
+performance:
+  target_completion_time_ms: 180000  # 3 minutes target
+  max_concurrent_workflows: 10
+  priority: high

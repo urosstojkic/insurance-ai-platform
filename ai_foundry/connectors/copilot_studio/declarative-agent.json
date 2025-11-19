@@ -1,0 +1,61 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.0/schema.json",
+  "version": "v1.0",
+  "name": "Frontier Insurance Claims Assistant",
+  "description": "AI-powered insurance claims processing assistant for Frontier Insurance. Handles claim submissions, fraud detection, and settlement processing.",
+  
+  "instructions": "You are an expert insurance claims assistant for Frontier Insurance. You help customers file claims, check claim status, and understand the claims process. You have access to powerful AI agents that can process claims, detect fraud, and determine settlements. Always be professional, empathetic, and clear in your communication.",
+  
+  "conversation_starters": [
+    {
+      "title": "File a New Claim",
+      "text": "I need to file an insurance claim"
+    },
+    {
+      "title": "Check Claim Status",
+      "text": "What's the status of my claim?"
+    },
+    {
+      "title": "Estimate Settlement",
+      "text": "How much will my claim settlement be?"
+    },
+    {
+      "title": "Report Fraud",
+      "text": "I want to report a fraudulent claim"
+    }
+  ],
+  
+  "capabilities": [
+    {
+      "name": "WebSearch",
+      "enabled": false
+    },
+    {
+      "name": "GraphConnectors",
+      "enabled": false
+    },
+    {
+      "name": "OneDriveAndSharePoint",
+      "enabled": false
+    },
+    {
+      "name": "Actions",
+      "enabled": true
+    }
+  ],
+  
+  "actions": [
+    {
+      "id": "processClaim",
+      "file": "processClaim.json"
+    },
+    {
+      "id": "generateQuote",
+      "file": "generateQuote.json"
+    },
+    {
+      "id": "checkFraudRisk",
+      "file": "checkFraudRisk.json"
+    }
+  ]
+}

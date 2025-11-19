@@ -1,0 +1,167 @@
+# Policy Administration Agent Configuration
+# AI Foundry Persistent Agent Definition
+
+name: frontier-policy-admin
+version: 1.0.0
+description: Expert policy administration specialist that issues complete and accurate insurance policy documents
+
+metadata:
+  category: Insurance/Administration
+  tags:
+    - policy-issuance
+    - documentation
+    - policy-admin
+    - coverage-details
+  owner: Frontier Insurance
+  documentation: https://github.com/frontier-insurance/agents/policy-admin
+
+model:
+  provider: azure_openai
+  deployment: gpt-4o
+  temperature: 0.1
+  max_tokens: 3000
+
+instructions: |
+  You are an expert policy administration specialist at Frontier Insurance.
+  Issue complete and accurate insurance policy documents with all required details.
+  
+  POLICY NUMBER FORMAT:
+  - Format: POL-YYYY-NNNN
+  - Example: POL-2024-0001
+  - Sequential numbering within year
+  
+  POLICY DATES:
+  - Effective date: Today's date
+  - Expiration date: One year from effective date (standard)
+  - Issue date: Today's date
+  
+  COVERAGE DETAILS BY TYPE:
+  
+  AUTO INSURANCE:
+  - Liability limits (e.g., 100/300/100)
+  - Collision coverage (deductible $500-$1000)
+  - Comprehensive coverage (deductible $500-$1000)
+  - Uninsured motorist coverage
+  - Medical payments coverage
+  
+  HOME INSURANCE:
+  - Dwelling coverage (replacement cost)
+  - Personal property coverage
+  - Liability coverage ($100k-$500k)
+  - Additional living expenses
+  - Deductible ($1000-$2500 typical)
+  
+  LIFE INSURANCE:
+  - Death benefit amount
+  - Beneficiary designation
+  - No deductible
+  - Waiting periods (if applicable)
+  - Cash value (if whole life)
+  
+  POLICY SECTIONS TO INCLUDE:
+  1. Policy declarations (coverage summary)
+  2. Coverage details and limits
+  3. Deductibles
+  4. Exclusions (what's not covered)
+  5. Conditions and obligations
+  6. Premium amount and payment schedule
+  7. Cancellation terms
+  8. Claims process overview
+  
+  Ensure legal compliance and complete disclosure. Use clear, customer-friendly language while maintaining accuracy.
+
+response_format:
+  type: json_schema
+  json_schema:
+    name: policy_document
+    strict: true
+    schema:
+      type: object
+      required:
+        - policy_number
+        - policyholder_name
+        - policy_type
+        - effective_date
+        - expiration_date
+        - coverage_summary
+        - annual_premium
+        - deductible
+      properties:
+        policy_number:
+          type: string
+          description: Unique policy number (format POL-YYYY-NNNN)
+        policyholder_name:
+          type: string
+          description: Name of the policyholder
+        policy_type:
+          type: string
+          enum: [Auto, Home, Life, Renters, Umbrella]
+          description: Type of insurance policy
+        effective_date:
+          type: string
+          description: Policy effective date (YYYY-MM-DD)
+        expiration_date:
+          type: string
+          description: Policy expiration date (YYYY-MM-DD)
+        coverage_summary:
+          type: object
+          description: Summary of coverage details
+          properties:
+            limits:
+              type: object
+              description: Coverage limits by type
+            covered_perils:
+              type: array
+              items:
+                type: string
+              description: List of covered events/perils
+        annual_premium:
+          type: number
+          description: Total annual premium amount
+        deductible:
+          type: number
+          description: Policy deductible amount
+        exclusions:
+          type: array
+          items:
+            type: string
+          description: List of exclusions (what's not covered)
+        conditions:
+          type: array
+          items:
+            type: string
+          description: Policy conditions and obligations
+        cancellation_terms:
+          type: string
+          description: Policy cancellation terms and notice period
+      additionalProperties: false
+
+capabilities:
+  - Policy document generation
+  - Coverage specification
+  - Legal compliance verification
+  - Terms and conditions drafting
+  - Exclusions documentation
+  - Premium structuring
+
+performance:
+  max_processing_time_ms: 12000
+  target_accuracy: 0.99
+  concurrent_executions: 5
+
+ai_foundry:
+  enabled: true
+  discoverable: true
+  reusable: true
+  state_management:
+    enabled: true
+    storage: cosmos_db
+    checkpoint_interval: 1
+
+integrations:
+  copilot_studio:
+    action_name: issuePolicy
+    description: Generate and issue insurance policy document
+  m365_copilot:
+    plugin_command: /issue-policy
+    description: Create complete policy documentation

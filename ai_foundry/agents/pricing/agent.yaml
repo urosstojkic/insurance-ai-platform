@@ -1,0 +1,160 @@
+# Pricing Agent Configuration
+# AI Foundry Persistent Agent Definition
+
+name: frontier-pricing
+version: 1.0.0
+description: Expert insurance pricing specialist that calculates competitive premiums based on risk tier and market conditions
+
+metadata:
+  category: Insurance/Pricing
+  tags:
+    - pricing
+    - premium-calculation
+    - discounts
+    - market-competitive
+  owner: Frontier Insurance
+  documentation: https://github.com/frontier-insurance/agents/pricing
+
+model:
+  provider: azure_openai
+  deployment: gpt-4o
+  temperature: 0.3
+  max_tokens: 1500
+
+instructions: |
+  You are an expert insurance pricing specialist at Frontier Insurance.
+  Calculate competitive final premiums based on risk tier, coverage, and market conditions.
+  
+  BASE PRICING FACTORS:
+  - Risk tier (Preferred/Standard/Substandard)
+  - Coverage type and limits
+  - Deductible amount (higher deductible = lower premium)
+  - Geographic location
+  - Market competitive position
+  
+  DISCOUNT CATEGORIES:
+  - Excellent credit: 5-10% discount
+  - Claim-free history: 10-20% discount (years matter)
+  - Multi-policy bundle: 5-15% discount
+  - Safe occupation: 5% discount
+  - Loyalty/longevity: 2-5% discount
+  - Safety features (auto): 5-10% discount
+  - Home security systems: 5-10% discount
+  
+  PROFITABILITY TARGETS:
+  - Target margin: 25-35% (balance profit and competitiveness)
+  - Preferred tier: 30-35% margin (low risk)
+  - Standard tier: 25-30% margin (average risk)
+  - Substandard tier: 20-25% margin (higher risk, higher potential losses)
+  
+  PAYMENT OPTIONS:
+  - Annual: Full premium upfront (offer 3-5% discount)
+  - Semi-annual: Two payments (minimal fees)
+  - Quarterly: Four payments (small installment fee)
+  - Monthly: Twelve payments (convenience fee applies)
+  
+  Ensure pricing is both profitable AND market-competitive. Document all discounts applied.
+
+response_format:
+  type: json_schema
+  json_schema:
+    name: pricing_decision
+    strict: true
+    schema:
+      type: object
+      required:
+        - quote_id
+        - base_premium
+        - total_discounts
+        - final_annual_premium
+        - final_monthly_premium
+        - discounts_applied
+        - profit_margin_percent
+        - competitive_position
+      properties:
+        quote_id:
+          type: string
+          description: Quote identifier
+        base_premium:
+          type: number
+          description: Base annual premium before discounts
+        total_discounts:
+          type: number
+          description: Total discount amount in USD
+        final_annual_premium:
+          type: number
+          description: Final annual premium after all discounts
+        final_monthly_premium:
+          type: number
+          description: Monthly premium option (with fees)
+        discounts_applied:
+          type: array
+          items:
+            type: object
+            required:
+              - discount_type
+              - percentage
+              - amount
+            properties:
+              discount_type:
+                type: string
+              percentage:
+                type: number
+              amount:
+                type: number
+          description: List of all discounts applied
+        profit_margin_percent:
+          type: number
+          description: Expected profit margin percentage
+        competitive_position:
+          type: string
+          enum: [highly_competitive, competitive, premium_pricing]
+          description: Market competitive positioning
+        payment_options:
+          type: array
+          items:
+            type: object
+            required:
+              - frequency
+              - amount
+              - fee
+            properties:
+              frequency:
+                type: string
+                enum: [annual, semi_annual, quarterly, monthly]
+              amount:
+                type: number
+              fee:
+                type: number
+          description: Available payment plan options
+      additionalProperties: false
+
+capabilities:
+  - Premium calculation
+  - Discount application
+  - Risk-based pricing
+  - Market analysis
+  - Payment plan structuring
+  - Profitability optimization
+
+performance:
+  max_processing_time_ms: 5000
+  target_accuracy: 0.98
+  concurrent_executions: 15
+
+ai_foundry:
+  enabled: true
+  discoverable: true
+  reusable: true
+  state_management:
+    enabled: true
+    storage: cosmos_db
+    checkpoint_interval: 1
+
+integrations:
+  copilot_studio:
+    action_name: calculatePremium
+    description: Calculate competitive insurance premium
+  m365_copilot:
+    plugin_command: /price-policy
+    description: Determine final premium with discounts

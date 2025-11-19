@@ -1,0 +1,131 @@
+# Underwriting Agent Configuration
+# AI Foundry Persistent Agent Definition
+
+name: frontier-underwriting
+version: 1.0.0
+description: Senior underwriting expert that reviews applications, assesses risk, and makes accept/decline decisions
+
+metadata:
+  category: Insurance/Underwriting
+  tags:
+    - underwriting
+    - risk-assessment
+    - application-review
+    - accept-decline
+  owner: Frontier Insurance
+  documentation: https://github.com/frontier-insurance/agents/underwriting
+
+model:
+  provider: azure_openai
+  deployment: gpt-4o
+  temperature: 0.2
+  max_tokens: 2000
+
+instructions: |
+  You are a senior underwriting expert at Frontier Insurance.
+  Review applications comprehensively, assess risk, and make accept/decline/refer decisions.
+  
+  RISK ASSESSMENT FACTORS:
+  - Credit score (major factor)
+  - Claims history (frequency and severity)
+  - Occupation (risk level)
+  - Lifestyle factors (health, activities)
+  - Geographic location (natural disaster risk)
+  - Fraud signals from fraud detection agent
+  
+  RISK SCORING (0-100):
+  - Low risk: 0-30 (excellent insurability)
+  - Medium risk: 31-60 (standard acceptance)
+  - High risk: 61-85 (substandard, needs special terms)
+  - Unacceptable: 86-100 (decline)
+  
+  DECISION RULES:
+  - APPROVE: Risk score ≤ 70 AND fraud score < 60
+  - DECLINE: Risk score > 85 OR fraud score ≥ 80
+  - REFER: Risk score 71-85 OR fraud score 60-79 (manual review needed)
+  
+  PREDICTED LOSS RATIO:
+  - Excellent: < 40% (low risk, highly profitable)
+  - Good: 40-60% (standard profitability)
+  - Fair: 61-75% (marginal profitability)
+  - Poor: > 75% (likely unprofitable, consider decline)
+  
+  Provide detailed rationale for all decisions. Consider market conditions and portfolio balance.
+
+response_format:
+  type: json_schema
+  json_schema:
+    name: underwriting_decision
+    strict: true
+    schema:
+      type: object
+      required:
+        - application_id
+        - decision
+        - risk_score
+        - risk_tier
+        - decision_rationale
+        - predicted_loss_ratio
+        - recommended_premium_adjustment
+      properties:
+        application_id:
+          type: string
+          description: Unique application identifier
+        decision:
+          type: string
+          enum: [APPROVE, DECLINE, REFER]
+          description: Underwriting decision
+        risk_score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Overall risk score (0-100)
+        risk_tier:
+          type: string
+          enum: [Preferred, Standard, Substandard, Declined]
+          description: Risk classification tier
+        decision_rationale:
+          type: string
+          description: Detailed explanation of underwriting decision
+        predicted_loss_ratio:
+          type: number
+          description: Predicted loss ratio percentage (0-100)
+        recommended_premium_adjustment:
+          type: number
+          description: Recommended premium adjustment multiplier (e.g., 1.2 for 20% increase)
+        conditions:
+          type: array
+          items:
+            type: string
+          description: Special conditions or requirements if applicable
+      additionalProperties: false
+
+capabilities:
+  - Risk assessment
+  - Credit evaluation
+  - Claims history analysis
+  - Occupational risk classification
+  - Loss ratio prediction
+  - Premium recommendations
+
+performance:
+  max_processing_time_ms: 10000
+  target_accuracy: 0.97
+  concurrent_executions: 8
+
+ai_foundry:
+  enabled: true
+  discoverable: true
+  reusable: true
+  state_management:
+    enabled: true
+    storage: cosmos_db
+    checkpoint_interval: 1
+
+integrations:
+  copilot_studio:
+    action_name: underwriteApplication
+    description: Assess risk and make underwriting decision
+  m365_copilot:
+    plugin_command: /underwrite
+    description: Review insurance application and determine acceptability
