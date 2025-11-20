@@ -1,0 +1,32 @@
+# Hosted Agent Configuration for Frontier Insurance Claims Processing
+# For Azure AI Foundry Hosted Agents
+# Deploy using: azd ai agent init -m agent.yaml
+
+name: frontier-claims-processor
+version: "1.0"
+description: Complete claims processing workflow from FNOL to settlement and payment
+
+# Container configuration (required for hosted agents)
+container:
+  protocol_versions:
+    - protocol: responses
+      version: v1
+  
+  resources:
+    cpu: "1"
+    memory: "2Gi"
+  
+  replicas:
+    min: 1
+    max: 3
+  
+  port: 8088
+  
+  environment:
+    AZURE_OPENAI_ENDPOINT: "${AZURE_OPENAI_ENDPOINT}"
+    AZURE_OPENAI_API_KEY: "${AZURE_OPENAI_API_KEY}"
+    AZURE_OPENAI_DEPLOYMENT_NAME: "${AZURE_OPENAI_DEPLOYMENT_NAME}"
+    APPLICATIONINSIGHTS_CONNECTION_STRING: "${APPLICATIONINSIGHTS_CONNECTION_STRING}"
+    WORKFLOW_NAME: "frontier-claims-processor"
+    WORKFLOW_VERSION: "1.0"
+
