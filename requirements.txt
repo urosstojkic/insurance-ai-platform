@@ -1,6 +1,6 @@
 # Python dependencies for Insurance AI Platform
 
-# Core Agent Framework (install from PyPI when available, or from GitHub)
+# Core Agent Framework
 agent-framework-core>=1.0.0b251108
 agent-framework-azure-ai>=1.0.0b251108
 agent-framework-devui>=1.0.0b251108

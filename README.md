@@ -65,6 +65,8 @@ insurance-ai-platform/
 
 ### Installation
 
+> **📖 Complete Setup Guide:** See [DEVELOPER_SETUP.md](DEVELOPER_SETUP.md) for step-by-step instructions, troubleshooting, and best practices.
+
 1. **Clone or download this project**
 
 2. **Install dependencies:**
