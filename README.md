@@ -114,14 +114,14 @@ devui . --port 8097
 
 | Feature | 🚀 AI Foundry | 🏠 Local | ☁️ Azure Deployed |
 |---------|--------------|----------|-------------------|
-| **Deployment** | Agents in Azure AI Foundry | Run on local machine | Container Apps + APIs |
+| **Deployment** | Agents in Azure AI Foundry | Run on local machine | APIs + AI Foundry agents |
 | **Database** | CSV files (dev) | CSV files | Cosmos DB |
-| **Authentication** | Azure AD (automatic) | API keys | Azure AD + API keys |
-| **Scaling** | Auto-scaled by Azure | Single machine | Azure auto-scale |
-| **Management** | AI Foundry portal | Code-based | Infrastructure as Code |
-| **Monitoring** | Built-in tracing | Local logs | Application Insights |
-| **Best For** | Production + simplicity | Development + demos | Enterprise production |
-| **Setup Time** | ~30 min (publish agents) | ~5 min | ~2 hours (infrastructure) |
+| **Authentication** | Azure AD (automatic) | API keys | Azure AD Managed Identity |
+| **Scaling** | Auto-scaled by Azure | Single machine | Azure auto-scale (APIs + agents) |
+| **Management** | AI Foundry portal | Code-based | Infrastructure as Code + AI Foundry |
+| **Monitoring** | Built-in tracing | Local logs | Application Insights + AI Foundry |
+| **Best For** | Quick testing + learning | Development + demos | Enterprise production |
+| **Setup Time** | ~30 min (publish agents) | ~5 min | ~2 hours (infrastructure + agents) |
 
 ### 🚀 AI Foundry Published Agents (Recommended!)
 
@@ -197,38 +197,46 @@ python workflow_newbusiness.py
 
 ### ☁️ Azure Deployment
 
-**Status**: ✅ Infrastructure Available
+**Status**: ✅ Production Ready (uses AI Foundry agents)
 
-Full production deployment with APIs, Cosmos DB, and Container Apps.
+Full production deployment with REST APIs, Cosmos DB, and AI Foundry published agents.
 
 #### Architecture
-- **Frontend**: REST APIs (FastAPI)
+- **Frontend**: REST APIs (FastAPI) - Azure Container Apps
+- **Agents**: AI Foundry published agents (REST API calls)
 - **Database**: Cosmos DB with RBAC
-- **Compute**: Azure Container Apps
-- **Agents**: Containerized or AI Foundry hosted
+- **Authentication**: Azure AD Managed Identity
 - **Monitoring**: Application Insights
 
 #### Deployment
 ```bash
 cd infrastructure
-# See DEPLOYMENT_GUIDE.md for complete instructions
+# See DEPLOYMENT_GUIDE_FOUNDRY.md for complete instructions
 ./deploy.sh
 ```
 
+**Post-Deployment Setup**:
+1. Grant AI Foundry access to Managed Identity (Azure Portal)
+2. Grant Cosmos DB access: `./grant-cosmos-access.sh`
+3. Test endpoints: See [API_TEST_COMMANDS.md](API_TEST_COMMANDS.md)
+
 **Components**:
-- `infrastructure/bicep/` - Infrastructure as Code
-- `infrastructure/api/` - API specifications
-- `infrastructure/database/` - Cosmos DB schemas
-- `hosted_agents/` - Container-ready agents
-- `ai_foundry/deployment/` - Agent deployment scripts
+- `infrastructure/bicep/` - Infrastructure as Code (with AI Foundry integration)
+- `src/api/app.py` - FastAPI with AI Foundry agent calls
+- `src/api/foundry_client.py` - REST client for published agents
+- `src/api/foundry_agents.py` - 8 agent wrapper functions
+- `ai_foundry/agents/` - Agent definitions (published to AI Foundry)
 
 **Best For**:
 - 🏢 Enterprise production deployments
-- 📈 High-scale operations
-- 🔐 Advanced security requirements
-- 🌐 Public API access
+- 📈 High-scale operations with auto-scaling
+- 🔐 Advanced security (Azure AD authentication)
+- 🌐 Public API access with centralized agent management
 
-> 📖 **Deployment Guide**: [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)
+> 📖 **Deployment Guides**: 
+> - [DEPLOYMENT_GUIDE_FOUNDRY.md](DEPLOYMENT_GUIDE_FOUNDRY.md) - Complete deployment steps
+> - [AZURE_FOUNDRY_INTEGRATION.md](AZURE_FOUNDRY_INTEGRATION.md) - Technical architecture
+> - [API_TEST_COMMANDS.md](API_TEST_COMMANDS.md) - Testing the deployed APIs
 
 ---
 
@@ -314,7 +322,10 @@ AI_FOUNDRY_BASE_URL=https://your-project.services.ai.azure.com/api/projects/your
 
 ### Implementation Guides
 - **[AI_FOUNDRY_IMPLEMENTATION_SUMMARY.md](AI_FOUNDRY_IMPLEMENTATION_SUMMARY.md)** - AI Foundry published agents guide
-- **[DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)** - Azure deployment instructions
+- **[DEPLOYMENT_GUIDE_FOUNDRY.md](DEPLOYMENT_GUIDE_FOUNDRY.md)** - Azure deployment with AI Foundry integration
+- **[AZURE_FOUNDRY_INTEGRATION.md](AZURE_FOUNDRY_INTEGRATION.md)** - Technical architecture and authentication
+- **[API_TEST_COMMANDS.md](API_TEST_COMMANDS.md)** - Testing deployed APIs (PowerShell commands)
+- **[DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)** - Legacy deployment guide (pre-AI Foundry)
 - **[CHANGELOG.md](CHANGELOG.md)** - Version history and release notes
 
 ### Architecture

@@ -11,17 +11,37 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
+
+# Load environment variables from .env file
+load_dotenv()
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from azure.identity import (
+    AzureCliCredential,
+    AzureDeveloperCliCredential,
+    ManagedIdentityCredential,
+    ChainedTokenCredential
+)
 
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from frontier_insurance.workflow_claims import workflow as claims_workflow
-from frontier_insurance.workflow_newbusiness import workflow as newbusiness_workflow
 from src.api.cosmos_client import get_cosmos_client
+from src.api.foundry_client import FoundryAgentClient
+from src.api.foundry_agents import (
+    claims_intake_foundry,
+    fraud_detection_foundry,
+    claims_adjuster_foundry,
+    billing_payment_foundry,
+    quote_agent_foundry,
+    underwriting_agent_foundry,
+    pricing_agent_foundry,
+    policy_admin_foundry,
+    billing_agent_foundry,
+)
 
 # Configure logging
 logging.basicConfig(
@@ -29,6 +49,17 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
+
+# AI Foundry authentication
+# ChainedTokenCredential tries credentials in order:
+# 1. ManagedIdentityCredential (for Azure deployment)
+# 2. AzureCliCredential (for local development with 'az login')
+# 3. AzureDeveloperCliCredential (for local development with 'azd auth login')
+ai_foundry_credential = ChainedTokenCredential(
+    ManagedIdentityCredential(),
+    AzureCliCredential(),
+    AzureDeveloperCliCredential()
+)
 
 # Initialize FastAPI
 app = FastAPI(
@@ -76,14 +107,15 @@ async def execute_claims_workflow(
     workflow_result = {}
     
     try:
-        # Import workflow components
-        from frontier_insurance.workflow_claims import (
-            claims_intake_agent,
-            fraud_detection_agent,
-            claims_adjuster_agent,
-            billing_payment_agent
-        )
+        # Import data models only
         from frontier_insurance.models import ClaimIntake, FraudAssessment, ClaimSettlement, PaymentConfirmation
+        
+        # Create AI Foundry client
+        foundry_base_url = os.getenv("AI_FOUNDRY_BASE_URL")
+        if not foundry_base_url:
+            raise ValueError("AI_FOUNDRY_BASE_URL environment variable not set")
+        
+        foundry_client = FoundryAgentClient(foundry_base_url, ai_foundry_credential)
         
         # Prepare FNOL input
         fnol_input = f"""FIRST NOTICE OF LOSS (FNOL)
@@ -96,11 +128,10 @@ Date of Loss: {datetime.utcnow().strftime('%Y-%m-%d')}
         
         # Step 1: Claims Intake Agent
         step_number += 1
-        logger.info(f"[{workflow_id}] Step {step_number}: Claims Intake Agent")
+        logger.info(f"[{workflow_id}] Step {step_number}: Claims Intake Agent (AI Foundry)")
         step_start = datetime.utcnow()
         
-        intake_response = await claims_intake_agent.run(fnol_input)
-        intake_data = ClaimIntake.model_validate_json(intake_response.text)
+        intake_data = await claims_intake_foundry(fnol_input, foundry_client)
         
         await cosmos.create_workflow_step({
             "execution_id": workflow_id,
@@ -124,12 +155,11 @@ Date of Loss: {datetime.utcnow().strftime('%Y-%m-%d')}
         
         # Step 2: Fraud Detection Agent
         step_number += 1
-        logger.info(f"[{workflow_id}] Step {step_number}: Fraud Detection Agent")
+        logger.info(f"[{workflow_id}] Step {step_number}: Fraud Detection Agent (AI Foundry)")
         step_start = datetime.utcnow()
         
         fraud_input = f"{fnol_input}\n\nClaim Number: {intake_data.claim_number}\nInitial Assessment: {intake_data.severity}"
-        fraud_response = await fraud_detection_agent.run(fraud_input)
-        fraud_data = FraudAssessment.model_validate_json(fraud_response.text)
+        fraud_data = await fraud_detection_foundry(fraud_input, foundry_client)
         
         await cosmos.create_workflow_step({
             "execution_id": workflow_id,
@@ -152,26 +182,29 @@ Date of Loss: {datetime.utcnow().strftime('%Y-%m-%d')}
         
         # Step 3: Claims Adjuster Agent
         step_number += 1
-        logger.info(f"[{workflow_id}] Step {step_number}: Claims Adjuster Agent")
+        logger.info(f"[{workflow_id}] Step {step_number}: Claims Adjuster Agent (AI Foundry)")
         step_start = datetime.utcnow()
         
         adjuster_input = f"""{fnol_input}
 
-Claim Number: {intake_data.claim_number}
-Severity: {intake_data.severity}
-Fraud Risk Score: {fraud_data.fraud_risk_score}
-Fraud Risk Level: {fraud_data.risk_level}
+Intake Assessment:
+- Claim Number: {intake_data.claim_number}
+- Type: {intake_data.claim_type}
+- Severity: {intake_data.severity}
+
+Fraud Assessment:
+- Risk Score: {fraud_data.fraud_risk_score}
+- Risk Level: {fraud_data.risk_level}
 """
         
-        adjuster_response = await claims_adjuster_agent.run(adjuster_input)
-        settlement_data = ClaimSettlement.model_validate_json(adjuster_response.text)
+        settlement_data = await claims_adjuster_foundry(adjuster_input, foundry_client)
         
         await cosmos.create_workflow_step({
             "execution_id": workflow_id,
             "step_number": step_number,
             "agent_name": "Claims Adjuster Agent",
             "agent_type": "adjudication",
-            "input_summary": f"Claim {intake_data.claim_number}, Fraud Score: {fraud_data.fraud_risk_score}",
+            "input_summary": f"Review claim {intake_data.claim_number}",
             "output_data": settlement_data.model_dump(),
             "status": "completed",
             "started_at": step_start.isoformat(),
@@ -182,33 +215,31 @@ Fraud Risk Level: {fraud_data.risk_level}
         workflow_result["settlement"] = {
             "decision": settlement_data.decision,
             "settlement_amount": settlement_data.settlement_amount,
-            "denial_reason": settlement_data.denial_reason,
-            "payment_timeline": settlement_data.payment_timeline
+            "payment_method": settlement_data.payment_method
         }
         
-        # Step 4: Payment Agent (if approved)
+        # Step 4: Billing & Payment Agent (if approved)
         if settlement_data.decision in ["APPROVE", "PARTIAL_APPROVE"]:
             step_number += 1
-            logger.info(f"[{workflow_id}] Step {step_number}: Billing & Payment Agent")
+            logger.info(f"[{workflow_id}] Step {step_number}: Billing & Payment Agent (AI Foundry)")
             step_start = datetime.utcnow()
             
-            payment_input = f"""Approved claim payment:
+            payment_input = f"""PAYMENT REQUEST
 
 Claim Number: {intake_data.claim_number}
 Customer: {customer_name or 'UNKNOWN'}
 Settlement Amount: {settlement_data.settlement_amount}
-Decision: {settlement_data.decision}
+Payment Method: {settlement_data.payment_method}
 """
             
-            payment_response = await billing_payment_agent.run(payment_input)
-            payment_data = PaymentConfirmation.model_validate_json(payment_response.text)
+            payment_data = await billing_payment_foundry(payment_input, foundry_client)
             
             await cosmos.create_workflow_step({
                 "execution_id": workflow_id,
                 "step_number": step_number,
                 "agent_name": "Billing & Payment Agent",
                 "agent_type": "payment",
-                "input_summary": f"Settlement: {settlement_data.settlement_amount}",
+                "input_summary": f"Payment for {intake_data.claim_number}",
                 "output_data": payment_data.model_dump(),
                 "status": "completed",
                 "started_at": step_start.isoformat(),
@@ -219,14 +250,10 @@ Decision: {settlement_data.decision}
             workflow_result["payment"] = {
                 "payment_id": payment_data.payment_id,
                 "amount_paid": payment_data.amount_paid,
-                "payment_date": payment_data.payment_date
+                "status": payment_data.status
             }
         
-        # Set overall result
         workflow_result["status"] = "completed"
-        workflow_result["decision"] = settlement_data.decision
-        workflow_result["settlement_amount"] = settlement_data.settlement_amount
-        workflow_result["fraud_score"] = fraud_data.fraud_risk_score
         workflow_result["total_steps"] = step_number
         
         return workflow_result
@@ -273,15 +300,7 @@ async def execute_quote_workflow(
     workflow_result = {}
     
     try:
-        # Import workflow components
-        from frontier_insurance.workflow_newbusiness import (
-            quote_agent,
-            fraud_detection_agent,
-            underwriting_agent,
-            pricing_agent,
-            policy_admin_agent,
-            billing_agent
-        )
+        # Import data models only
         from frontier_insurance.models import (
             Quote,
             FraudAssessment,
@@ -290,6 +309,13 @@ async def execute_quote_workflow(
             PolicyDocument,
             Invoice
         )
+        
+        # Create AI Foundry client
+        foundry_base_url = os.getenv("AI_FOUNDRY_BASE_URL")
+        if not foundry_base_url:
+            raise ValueError("AI_FOUNDRY_BASE_URL environment variable not set")
+        
+        foundry_client = FoundryAgentClient(foundry_base_url, ai_foundry_credential)
         
         # Prepare quote request input
         quote_input = f"""NEW INSURANCE APPLICATION
@@ -303,18 +329,17 @@ Credit Score: {customer_info.get('credit_score', 'Unknown')}
         
         # Step 1: Quote Agent
         step_number += 1
-        logger.info(f"[{workflow_id}] Step {step_number}: Lead & Quote Agent")
+        logger.info(f"[{workflow_id}] Step {step_number}: Lead & Quote Agent (AI Foundry)")
         step_start = datetime.utcnow()
         
-        quote_response = await quote_agent.run(quote_input)
-        quote_data = Quote.model_validate_json(quote_response.text)
+        quote_data = await quote_agent_foundry(quote_input, foundry_client)
         
         await cosmos.create_workflow_step({
             "execution_id": workflow_id,
             "step_number": step_number,
             "agent_name": "Lead & Quote Agent",
             "agent_type": "quote",
-            "input_summary": f"{customer_info.get('name')}: {coverage_type}",
+            "input_summary": f"Quote for {customer_info.get('name', 'Unknown')}",
             "output_data": quote_data.model_dump(),
             "status": "completed",
             "started_at": step_start.isoformat(),
@@ -323,20 +348,25 @@ Credit Score: {customer_info.get('credit_score', 'Unknown')}
         })
         
         workflow_result["quote"] = {
-            "customer_name": quote_data.customer_name,
+            "quote_id": quote_data.quote_id,
             "coverage_type": quote_data.coverage_type,
             "annual_premium": quote_data.annual_premium,
             "risk_classification": quote_data.risk_classification
         }
         
-        # Step 2: Fraud Detection
+        # Check if quote was declined
+        if quote_data.risk_classification == "Declined":
+            workflow_result["status"] = "declined_at_quote"
+            workflow_result["total_steps"] = step_number
+            return workflow_result
+        
+        # Step 2: Fraud Detection Agent
         step_number += 1
-        logger.info(f"[{workflow_id}] Step {step_number}: Fraud Detection Agent")
+        logger.info(f"[{workflow_id}] Step {step_number}: Fraud Detection Agent (AI Foundry)")
         step_start = datetime.utcnow()
         
-        fraud_input = f"{quote_input}\n\nQuote: {quote_data.annual_premium}\nRisk Classification: {quote_data.risk_classification}"
-        fraud_response = await fraud_detection_agent.run(fraud_input)
-        fraud_data = FraudAssessment.model_validate_json(fraud_response.text)
+        fraud_input = f"{quote_input}\n\nQuote: {quote_data.coverage_type} - {quote_data.annual_premium}"
+        fraud_data = await fraud_detection_foundry(fraud_input, foundry_client)
         
         await cosmos.create_workflow_step({
             "execution_id": workflow_id,
@@ -351,31 +381,42 @@ Credit Score: {customer_info.get('credit_score', 'Unknown')}
             "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
         })
         
-        workflow_result["fraud"] = {
+        workflow_result["fraud_assessment"] = {
             "fraud_risk_score": fraud_data.fraud_risk_score,
             "risk_level": fraud_data.risk_level
         }
         
-        # Step 3: Underwriting
+        # Check fraud score
+        if fraud_data.fraud_risk_score >= 80:
+            workflow_result["status"] = "declined_fraud"
+            workflow_result["total_steps"] = step_number
+            return workflow_result
+        
+        # Step 3: Underwriting Agent
         step_number += 1
-        logger.info(f"[{workflow_id}] Step {step_number}: Underwriting Agent")
+        logger.info(f"[{workflow_id}] Step {step_number}: Underwriting Agent (AI Foundry)")
         step_start = datetime.utcnow()
         
         underwriting_input = f"""{quote_input}
 
-Initial Quote: {quote_data.annual_premium}
-Fraud Risk Score: {fraud_data.fraud_risk_score}
+Quote Details:
+- Coverage: {quote_data.coverage_type}
+- Amount: {quote_data.coverage_amount}
+- Premium: {quote_data.annual_premium}
+
+Fraud Assessment:
+- Risk Score: {fraud_data.fraud_risk_score}
+- Level: {fraud_data.risk_level}
 """
         
-        underwriting_response = await underwriting_agent.run(underwriting_input)
-        underwriting_data = UnderwritingDecision.model_validate_json(underwriting_response.text)
+        underwriting_data = await underwriting_agent_foundry(underwriting_input, foundry_client)
         
         await cosmos.create_workflow_step({
             "execution_id": workflow_id,
             "step_number": step_number,
             "agent_name": "Underwriting Agent",
             "agent_type": "underwriting",
-            "input_summary": f"Risk assessment for {customer_info.get('name')}",
+            "input_summary": f"Underwrite {customer_info.get('name')}",
             "output_data": underwriting_data.model_dump(),
             "status": "completed",
             "started_at": step_start.isoformat(),
@@ -389,114 +430,115 @@ Fraud Risk Score: {fraud_data.fraud_risk_score}
             "risk_score": underwriting_data.risk_score
         }
         
-        # If approved, continue with pricing, policy, and billing
-        if underwriting_data.decision == "APPROVE":
-            # Step 4: Pricing
-            step_number += 1
-            logger.info(f"[{workflow_id}] Step {step_number}: Pricing Agent")
-            step_start = datetime.utcnow()
-            
-            pricing_input = f"""{quote_input}
+        # Check underwriting decision
+        if underwriting_data.decision != "APPROVE":
+            workflow_result["status"] = f"declined_underwriting_{underwriting_data.decision.lower()}"
+            workflow_result["total_steps"] = step_number
+            return workflow_result
+        
+        # Step 4: Pricing Agent
+        step_number += 1
+        logger.info(f"[{workflow_id}] Step {step_number}: Pricing Agent (AI Foundry)")
+        step_start = datetime.utcnow()
+        
+        pricing_input = f"""PRICING REQUEST
 
-Base Premium: {quote_data.annual_premium}
+Customer: {customer_info.get('name')}
+Quote Premium: {quote_data.annual_premium}
 Risk Tier: {underwriting_data.risk_tier}
-Risk Score: {underwriting_data.risk_score}
+Coverage: {quote_data.coverage_type}
 """
-            
-            pricing_response = await pricing_agent.run(pricing_input)
-            pricing_data = PricingDecision.model_validate_json(pricing_response.text)
-            
-            await cosmos.create_workflow_step({
-                "execution_id": workflow_id,
-                "step_number": step_number,
-                "agent_name": "Pricing Agent",
-                "agent_type": "pricing",
-                "input_summary": f"Final pricing for {underwriting_data.risk_tier}",
-                "output_data": pricing_data.model_dump(),
-                "status": "completed",
-                "started_at": step_start.isoformat(),
-                "completed_at": datetime.utcnow().isoformat(),
-                "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
-            })
-            
-            workflow_result["pricing"] = {
-                "final_annual_premium": pricing_data.final_annual_premium,
-                "final_monthly_premium": pricing_data.final_monthly_premium,
-                "total_discount_percentage": pricing_data.total_discount_percentage
-            }
-            
-            # Step 5: Policy Administration
-            step_number += 1
-            logger.info(f"[{workflow_id}] Step {step_number}: Policy Administration Agent")
-            step_start = datetime.utcnow()
-            
-            policy_input = f"""{quote_input}
+        
+        pricing_data = await pricing_agent_foundry(pricing_input, foundry_client)
+        
+        await cosmos.create_workflow_step({
+            "execution_id": workflow_id,
+            "step_number": step_number,
+            "agent_name": "Pricing Agent",
+            "agent_type": "pricing",
+            "input_summary": f"Price for {customer_info.get('name')}",
+            "output_data": pricing_data.model_dump(),
+            "status": "completed",
+            "started_at": step_start.isoformat(),
+            "completed_at": datetime.utcnow().isoformat(),
+            "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
+        })
+        
+        workflow_result["pricing"] = {
+            "base_premium": pricing_data.base_premium,
+            "final_annual_premium": pricing_data.final_annual_premium,
+            "discount_percentage": pricing_data.total_discount_percentage
+        }
+        
+        # Step 5: Policy Admin Agent
+        step_number += 1
+        logger.info(f"[{workflow_id}] Step {step_number}: Policy Admin Agent (AI Foundry)")
+        step_start = datetime.utcnow()
+        
+        policy_input = f"""POLICY ISSUANCE REQUEST
 
-Final Premium: {pricing_data.final_annual_premium}
-Coverage Amount: ${coverage_amount or 100000:,.0f}
+Customer: {customer_info.get('name')}
+Coverage: {quote_data.coverage_type}
+Amount: {quote_data.coverage_amount}
+Premium: {pricing_data.final_annual_premium}
+Effective: {datetime.utcnow().strftime('%Y-%m-%d')}
 """
-            
-            policy_response = await policy_admin_agent.run(policy_input)
-            policy_data = PolicyDocument.model_validate_json(policy_response.text)
-            
-            await cosmos.create_workflow_step({
-                "execution_id": workflow_id,
-                "step_number": step_number,
-                "agent_name": "Policy Administration Agent",
-                "agent_type": "policy_admin",
-                "input_summary": f"Issue policy for {customer_info.get('name')}",
-                "output_data": policy_data.model_dump(),
-                "status": "completed",
-                "started_at": step_start.isoformat(),
-                "completed_at": datetime.utcnow().isoformat(),
-                "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
-            })
-            
-            workflow_result["policy"] = {
-                "policy_number": policy_data.policy_number,
-                "effective_date": policy_data.effective_date,
-                "expiration_date": policy_data.expiration_date
-            }
-            
-            # Step 6: Billing
-            step_number += 1
-            logger.info(f"[{workflow_id}] Step {step_number}: Billing Agent")
-            step_start = datetime.utcnow()
-            
-            billing_input = f"""Generate invoice:
+        
+        policy_data = await policy_admin_foundry(policy_input, foundry_client)
+        
+        await cosmos.create_workflow_step({
+            "execution_id": workflow_id,
+            "step_number": step_number,
+            "agent_name": "Policy Admin Agent",
+            "agent_type": "policy_admin",
+            "input_summary": f"Issue policy for {customer_info.get('name')}",
+            "output_data": policy_data.model_dump(),
+            "status": "completed",
+            "started_at": step_start.isoformat(),
+            "completed_at": datetime.utcnow().isoformat(),
+            "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
+        })
+        
+        workflow_result["policy"] = {
+            "policy_number": policy_data.policy_number,
+            "effective_date": policy_data.effective_date,
+            "expiration_date": policy_data.expiration_date
+        }
+        
+        # Step 6: Billing Agent
+        step_number += 1
+        logger.info(f"[{workflow_id}] Step {step_number}: Billing Agent (AI Foundry)")
+        step_start = datetime.utcnow()
+        
+        billing_input = f"""Generate invoice:
 
 Policy Number: {policy_data.policy_number}
 Customer: {customer_info.get('name')}
 Annual Premium: {pricing_data.final_annual_premium}
 """
-            
-            billing_response = await billing_agent.run(billing_input)
-            invoice_data = Invoice.model_validate_json(billing_response.text)
-            
-            await cosmos.create_workflow_step({
-                "execution_id": workflow_id,
-                "step_number": step_number,
-                "agent_name": "Billing Agent",
-                "agent_type": "billing",
-                "input_summary": f"Invoice for {policy_data.policy_number}",
-                "output_data": invoice_data.model_dump(),
-                "status": "completed",
-                "started_at": step_start.isoformat(),
-                "completed_at": datetime.utcnow().isoformat(),
-                "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
-            })
-            
-            workflow_result["billing"] = {
-                "invoice_number": invoice_data.invoice_number,
-                "amount_due": invoice_data.amount_due,
-                "due_date": invoice_data.due_date
-            }
         
-        # Set overall result
+        invoice_data = await billing_agent_foundry(billing_input, foundry_client)
+        
+        await cosmos.create_workflow_step({
+            "execution_id": workflow_id,
+            "step_number": step_number,
+            "agent_name": "Billing Agent",
+            "agent_type": "billing",
+            "input_summary": f"Invoice for {policy_data.policy_number}",
+            "output_data": invoice_data.model_dump(),
+            "status": "completed",
+            "started_at": step_start.isoformat(),
+            "completed_at": datetime.utcnow().isoformat(),
+            "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
+        })
+        
+        workflow_result["invoice"] = {
+            "invoice_number": invoice_data.invoice_number,
+            "amount_due": invoice_data.amount_due,
+            "due_date": invoice_data.due_date
+        }
+        
         workflow_result["status"] = "completed"
-        workflow_result["decision"] = underwriting_data.decision
-        workflow_result["annual_premium"] = workflow_result.get("pricing", {}).get("final_annual_premium", quote_data.annual_premium)
-        workflow_result["policy_number"] = workflow_result.get("policy", {}).get("policy_number", workflow_id)
         workflow_result["total_steps"] = step_number
         
         return workflow_result
@@ -510,7 +552,7 @@ Annual Premium: {pricing_data.final_annual_premium}
             "step_number": step_number,
             "agent_name": "ERROR",
             "agent_type": "error",
-            "input_summary": f"Customer: {customer_info.get('name')}",
+            "input_summary": f"Quote for {customer_info.get('name', 'Unknown')}",
             "output_data": {"error": str(e)},
             "status": "failed",
             "started_at": datetime.utcnow().isoformat(),

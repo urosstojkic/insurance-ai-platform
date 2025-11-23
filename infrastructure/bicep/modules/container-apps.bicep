@@ -42,6 +42,15 @@ param maxReplicas int = 10
 @description('Target port for the container')
 param targetPort int = 8000
 
+@description('AI Foundry base URL for published agents')
+param aiFundryBaseUrl string = 'https://uros-ai-foundry-demo-resource.services.ai.azure.com/api/projects/uros-ai-foundry-demo'
+
+@description('Cosmos DB endpoint')
+param cosmosDbEndpoint string = ''
+
+@description('Cosmos DB database name')
+param cosmosDbDatabaseName string = 'frontier-insurance'
+
 // ================================================================
 // Container Apps Environment
 // ================================================================
@@ -124,6 +133,18 @@ resource containerApp 'Microsoft.App/containerApps@2023-05-01' = {
             {
               name: 'ENVIRONMENT'
               value: 'production'
+            }
+            {
+              name: 'AI_FOUNDRY_BASE_URL'
+              value: aiFundryBaseUrl
+            }
+            {
+              name: 'COSMOS_DB_ENDPOINT'
+              value: cosmosDbEndpoint
+            }
+            {
+              name: 'COSMOS_DB_DATABASE'
+              value: cosmosDbDatabaseName
             }
           ]
         }

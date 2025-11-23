@@ -52,6 +52,9 @@ param containerRegistryUsername string = ''
 @secure()
 param containerRegistryPassword string = ''
 
+@description('AI Foundry base URL for published agents')
+param aiFundryBaseUrl string = 'https://uros-ai-foundry-demo-resource.services.ai.azure.com/api/projects/uros-ai-foundry-demo'
+
 // ================================================================
 // Variables
 // ================================================================
@@ -191,6 +194,9 @@ module functionApp 'modules/function-app.bicep' = {
     location: location
     storageAccountName: namingConvention.storageAccount
     appInsightsInstrumentationKey: enableApplicationInsights ? applicationInsights.outputs.instrumentationKey : ''
+    aiFundryBaseUrl: aiFundryBaseUrl
+    cosmosDbEndpoint: enableCosmosDB ? cosmosDB.outputs.endpoint : ''
+    cosmosDbDatabaseName: 'frontier-insurance'
   }
   dependsOn: [
     storageAccount
@@ -216,6 +222,9 @@ module containerApps 'modules/container-apps.bicep' = if (enableContainerApps) {
     targetPort: 8000
     minReplicas: 1
     maxReplicas: 10
+    aiFundryBaseUrl: aiFundryBaseUrl
+    cosmosDbEndpoint: enableCosmosDB ? cosmosDB.outputs.endpoint : ''
+    cosmosDbDatabaseName: 'frontier-insurance'
   }
   dependsOn: [
     logAnalytics
@@ -237,6 +246,7 @@ output keyVaultName string = namingConvention.keyVault
 output serviceBusNamespace string = serviceBus.outputs.namespaceName
 output eventGridTopicEndpoint string = eventGrid.outputs.topicEndpoint
 output functionAppName string = functionApp.outputs.functionAppName
+output functionAppIdentityPrincipalId string = functionApp.outputs.functionAppIdentityPrincipalId
 output applicationInsightsConnectionString string = enableApplicationInsights ? applicationInsights.outputs.connectionString : ''
 output containerAppUrl string = enableContainerApps ? containerApps.outputs.containerAppUrl : ''
 output containerAppFqdn string = enableContainerApps ? containerApps.outputs.containerAppFqdn : ''

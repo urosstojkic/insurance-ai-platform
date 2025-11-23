@@ -12,6 +12,15 @@ param appInsightsInstrumentationKey string
 ])
 param runtime string = 'python'
 
+@description('AI Foundry base URL for published agents')
+param aiFundryBaseUrl string = 'https://uros-ai-foundry-demo-resource.services.ai.azure.com/api/projects/uros-ai-foundry-demo'
+
+@description('Cosmos DB endpoint')
+param cosmosDbEndpoint string = ''
+
+@description('Cosmos DB database name')
+param cosmosDbDatabaseName string = 'frontier-insurance'
+
 resource appServicePlan 'Microsoft.Web/serverfarms@2022-09-01' = {
   name: '${functionAppName}-plan'
   location: location
@@ -26,6 +35,9 @@ resource functionApp 'Microsoft.Web/sites@2022-09-01' = {
   name: functionAppName
   location: location
   kind: 'functionapp'
+  identity: {
+    type: 'SystemAssigned'
+  }
   properties: {
     serverFarmId: appServicePlan.id
     siteConfig: {
@@ -50,6 +62,18 @@ resource functionApp 'Microsoft.Web/sites@2022-09-01' = {
           name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
           value: 'InstrumentationKey=${appInsightsInstrumentationKey}'
         }
+        {
+          name: 'AI_FOUNDRY_BASE_URL'
+          value: aiFundryBaseUrl
+        }
+        {
+          name: 'COSMOS_DB_ENDPOINT'
+          value: cosmosDbEndpoint
+        }
+        {
+          name: 'COSMOS_DB_DATABASE'
+          value: cosmosDbDatabaseName
+        }
       ]
       pythonVersion: runtime == 'python' ? '3.11' : null
       nodeVersion: runtime == 'node' ? '~18' : null
@@ -62,3 +86,4 @@ resource functionApp 'Microsoft.Web/sites@2022-09-01' = {
 output functionAppName string = functionApp.name
 output functionAppId string = functionApp.id
 output functionAppDefaultHostname string = functionApp.properties.defaultHostName
+output functionAppIdentityPrincipalId string = functionApp.identity.principalId
