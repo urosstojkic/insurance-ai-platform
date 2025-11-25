@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,6 +23,18 @@ export default function FileClaimPage() {
     incidentDate: new Date().toISOString().split('T')[0],
   });
 
+  // Load customer data from localStorage
+  useEffect(() => {
+    const storedCustomer = localStorage.getItem('currentCustomer');
+    if (storedCustomer) {
+      const customer = JSON.parse(storedCustomer);
+      setFormData(prev => ({
+        ...prev,
+        customerName: customer.name || '',
+      }));
+    }
+  }, []);
+
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
@@ -38,10 +50,15 @@ export default function FileClaimPage() {
     setError(null);
 
     try {
+      // Get customer from localStorage
+      const storedCustomer = localStorage.getItem('currentCustomer');
+      const customer = storedCustomer ? JSON.parse(storedCustomer) : null;
+
       const claimRequest: ClaimRequest = {
         description: `${formData.description}\n\nIncident Date: ${formData.incidentDate}`,
         policy_number: formData.policyNumber || undefined,
         customer_name: formData.customerName || undefined,
+        customer_id: customer?.email || undefined,
         estimated_amount: formData.estimatedAmount
           ? parseFloat(formData.estimatedAmount)
           : undefined,
@@ -209,7 +226,7 @@ export default function FileClaimPage() {
                     'Submit Claim'
                   )}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => navigate('/')}>
+                <Button type="button" variant="outline" onClick={() => navigate('/dashboard')}>
                   Cancel
                 </Button>
               </div>

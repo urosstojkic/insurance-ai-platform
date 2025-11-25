@@ -15,18 +15,35 @@ export default function Dashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
-  const [customerId] = useState('john.doe@example.com'); // In real app, get from auth
+  const [customer, setCustomer] = useState<any>(null);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    // Load customer from localStorage
+    const storedCustomer = localStorage.getItem('currentCustomer');
+    if (storedCustomer) {
+      const customerData = JSON.parse(storedCustomer);
+      setCustomer(customerData);
+    } else {
+      // Redirect to registration if no customer found
+      navigate('/register');
+      return;
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    if (customer) {
+      loadData();
+    }
+  }, [customer]);
 
   const loadData = async () => {
+    if (!customer) return;
+    
     setIsLoading(true);
     try {
       const [policiesData, claimsData] = await Promise.all([
-        apiClient.getCustomerPolicies(customerId),
-        apiClient.getCustomerClaims(customerId),
+        apiClient.getCustomerPolicies(customer.email),
+        apiClient.getCustomerClaims(customer.email),
       ]);
       setPolicies(policiesData);
       setClaims(claimsData);
@@ -35,6 +52,11 @@ export default function Dashboard() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('currentCustomer');
+    navigate('/register');
   };
 
   const getStatusBadge = (status: string) => {
@@ -52,6 +74,10 @@ export default function Dashboard() {
 
   if (isLoading) {
     return <DashboardSkeleton />;
+  }
+
+  if (!customer) {
+    return null; // Will redirect in useEffect
   }
 
   // Calculate stats
@@ -72,9 +98,14 @@ export default function Dashboard() {
                 <p className="text-sm text-muted-foreground">Customer Portal</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <User className="w-5 h-5 text-muted-foreground" />
-              <span className="text-sm font-medium">{customerId}</span>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <User className="w-5 h-5 text-muted-foreground" />
+                <span className="text-sm font-medium">{customer.name}</span>
+              </div>
+              <Button variant="ghost" size="sm" onClick={handleLogout}>
+                Logout
+              </Button>
             </div>
           </div>
         </div>

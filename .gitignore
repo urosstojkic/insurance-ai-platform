@@ -31,6 +31,11 @@ ENV/
 .env.azure
 !.env.example
 
+# Customer Portal Environment-Specific Files
+customer-portal/.env.production
+customer-portal/.deployment-info.json
+customer-portal/.deploy-cache.json
+
 # IDE
 .vscode/
 .idea/

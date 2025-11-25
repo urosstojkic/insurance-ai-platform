@@ -11,6 +11,20 @@ export interface Customer {
   age: number;
   occupation?: string;
   creditScore?: number;
+  maritalStatus?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CustomerRegistration {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  age: number;
+  occupation?: string;
+  maritalStatus?: string;
+  creditScore?: number;
 }
 
 export interface QuoteRequest {
@@ -48,6 +62,7 @@ export interface ClaimRequest {
   description: string;
   policy_number?: string;
   customer_name?: string;
+  customer_id?: string;
   estimated_amount?: number;
 }
 

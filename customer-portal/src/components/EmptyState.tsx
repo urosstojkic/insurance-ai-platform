@@ -1,4 +1,4 @@
-import { FileQuestion, AlertCircle } from 'lucide-react';
+import { FileQuestion } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 

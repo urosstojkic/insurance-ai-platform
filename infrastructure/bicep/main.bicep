@@ -39,6 +39,16 @@ param enableApplicationInsights bool = true
 @description('Enable Azure Container Apps deployment')
 param enableContainerApps bool = true
 
+@description('Enable customer portal deployment (Azure Static Web Apps)')
+param enableCustomerPortal bool = true
+
+@description('Static Web App SKU (Free or Standard)')
+@allowed([
+  'Free'
+  'Standard'
+])
+param staticWebAppSku string = 'Free'
+
 @description('Container image for the application')
 param containerImage string = 'mcr.microsoft.com/azuredocs/containerapps-helloworld:latest'
 
@@ -77,6 +87,7 @@ var namingConvention = {
   apiManagement: '${resourcePrefix}-apim-${environment}'
   containerAppsEnv: '${resourcePrefix}-cae-${environment}'
   containerApp: '${resourcePrefix}-app-${environment}'
+  staticWebApp: '${resourcePrefix}-portal-${environment}'
 }
 
 // ================================================================
@@ -227,10 +238,22 @@ module containerApps 'modules/container-apps.bicep' = if (enableContainerApps) {
     cosmosDbDatabaseName: 'frontier-insurance'
   }
   dependsOn: [
-    logAnalytics
-    applicationInsights
     keyVault
   ]
+}
+
+// ================================================================
+// Azure Static Web App (Customer Portal)
+// ================================================================
+
+module staticWebApp 'modules/static-web-app.bicep' = if (enableCustomerPortal) {
+  scope: resourceGroup
+  name: 'static-web-app-deployment'
+  params: {
+    staticWebAppName: namingConvention.staticWebApp
+    location: location
+    skuName: staticWebAppSku
+  }
 }
 
 // ================================================================
@@ -238,8 +261,10 @@ module containerApps 'modules/container-apps.bicep' = if (enableContainerApps) {
 // ================================================================
 
 output resourceGroupName string = resourceGroup.name
-output cosmosDBEndpoint string = enableCosmosDB ? cosmosDB.outputs.endpoint : ''
-output sqlServerFqdn string = enableAzureSQL ? sqlDatabase.outputs.serverFqdn : ''
+output cosmosDBEndpoint string = enableCosmosDB ? cosmosDB!.outputs.endpoint : ''
+output sqlServerFqdn string = enableAzureSQL ? sqlDatabase!.outputs.serverFqdn : ''
+output staticWebAppUrl string = enableCustomerPortal ? staticWebApp!.outputs.staticWebAppUrl : ''
+output staticWebAppName string = enableCustomerPortal ? staticWebApp!.outputs.staticWebAppName : ''
 output storageAccountName string = storageAccount.outputs.storageAccountName
 output keyVaultUri string = keyVault.outputs.keyVaultUri
 output keyVaultName string = namingConvention.keyVault
@@ -247,10 +272,10 @@ output serviceBusNamespace string = serviceBus.outputs.namespaceName
 output eventGridTopicEndpoint string = eventGrid.outputs.topicEndpoint
 output functionAppName string = functionApp.outputs.functionAppName
 output functionAppIdentityPrincipalId string = functionApp.outputs.functionAppIdentityPrincipalId
-output applicationInsightsConnectionString string = enableApplicationInsights ? applicationInsights.outputs.connectionString : ''
-output containerAppUrl string = enableContainerApps ? containerApps.outputs.containerAppUrl : ''
-output containerAppFqdn string = enableContainerApps ? containerApps.outputs.containerAppFqdn : ''
-output containerAppIdentityPrincipalId string = enableContainerApps ? containerApps.outputs.containerAppIdentityPrincipalId : ''
+output applicationInsightsConnectionString string = enableApplicationInsights ? applicationInsights!.outputs.connectionString : ''
+output containerAppUrl string = enableContainerApps ? containerApps!.outputs.containerAppUrl : ''
+output containerAppFqdn string = enableContainerApps ? containerApps!.outputs.containerAppFqdn : ''
+output containerAppIdentityPrincipalId string = enableContainerApps ? containerApps!.outputs.containerAppIdentityPrincipalId : ''
 
 // ================================================================
 // Deployment Instructions

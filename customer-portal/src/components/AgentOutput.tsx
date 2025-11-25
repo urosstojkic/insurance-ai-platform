@@ -134,7 +134,7 @@ export function AgentOutput({ agentName, outputData }: AgentOutputProps) {
               <DollarSign className="w-4 h-4 text-green-600" />
               <div>
                 <div className="text-xs text-gray-600">Settlement Amount</div>
-                <div className="text-lg font-bold text-green-900">${outputData.settlement_amount.toLocaleString()}</div>
+                <div className="text-lg font-bold text-green-900">{outputData.settlement_amount}</div>
               </div>
             </div>
           )}

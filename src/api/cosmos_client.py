@@ -96,6 +96,108 @@ class FrontierCosmosClient:
             logger.error(f"Error creating claim: {str(e)}")
             raise
     
+    # ========================================================================
+    # Customer Operations
+    # ========================================================================
+    
+    async def create_customer(self, customer_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a new customer in Cosmos DB.
+        
+        Args:
+            customer_data: Customer data including email, name, etc.
+            
+        Returns:
+            Created customer document
+        """
+        try:
+            # Ensure required fields
+            if "id" not in customer_data:
+                customer_data["id"] = customer_data.get("email")
+            
+            # Add metadata
+            customer_data["entity_type"] = "customer"
+            
+            from datetime import datetime
+            customer_data["created_at"] = datetime.utcnow().isoformat()
+            customer_data["updated_at"] = datetime.utcnow().isoformat()
+            
+            # Create in Cosmos DB
+            result = self.customers.create_item(body=customer_data)
+            logger.info(f"Created customer: {customer_data['id']}")
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error creating customer: {str(e)}")
+            raise
+    
+    async def get_customer(self, customer_id: str) -> Optional[Dict[str, Any]]:
+        """Retrieve a customer by ID (email).
+        
+        Args:
+            customer_id: Customer email
+            
+        Returns:
+            Customer document or None if not found
+        """
+        try:
+            result = self.customers.read_item(
+                item=customer_id,
+                partition_key=customer_id
+            )
+            logger.info(f"Retrieved customer: {customer_id}")
+            return result
+            
+        except CosmosResourceNotFoundError:
+            logger.warning(f"Customer not found: {customer_id}")
+            return None
+        except Exception as e:
+            logger.error(f"Error retrieving customer: {str(e)}")
+            raise
+    
+    async def get_customer_by_email(self, email: str) -> Optional[Dict[str, Any]]:
+        """Retrieve a customer by email address.
+        
+        Args:
+            email: Customer email address
+            
+        Returns:
+            Customer document or None if not found
+        """
+        return await self.get_customer(email)
+    
+    async def update_customer(self, customer_id: str, updates: Dict[str, Any]) -> Dict[str, Any]:
+        """Update a customer's information.
+        
+        Args:
+            customer_id: Customer email
+            updates: Fields to update
+            
+        Returns:
+            Updated customer document
+        """
+        try:
+            # Get existing customer
+            existing = await self.get_customer(customer_id)
+            if not existing:
+                raise ValueError(f"Customer not found: {customer_id}")
+            
+            # Update fields
+            from datetime import datetime
+            existing.update(updates)
+            existing["updated_at"] = datetime.utcnow().isoformat()
+            
+            # Save to Cosmos DB
+            result = self.customers.replace_item(
+                item=customer_id,
+                body=existing
+            )
+            logger.info(f"Updated customer: {customer_id}")
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error updating customer: {str(e)}")
+            raise
+    
     async def get_claim(self, claim_id: str) -> Optional[Dict[str, Any]]:
         """Retrieve a claim by ID.
         
@@ -356,6 +458,30 @@ class FrontierCosmosClient:
                 
         except Exception as e:
             logger.error(f"Error retrieving workflow execution {workflow_id}: {str(e)}")
+            raise
+    
+    async def query_workflow_executions(self, query: str, max_items: int = 100) -> List[Dict[str, Any]]:
+        """Query workflow executions with a custom SQL query.
+        
+        Args:
+            query: Cosmos DB SQL query
+            max_items: Maximum number of items to return
+            
+        Returns:
+            List of matching workflow execution documents
+        """
+        try:
+            items = list(self.workflow_executions.query_items(
+                query=query,
+                enable_cross_partition_query=True,
+                max_item_count=max_items
+            ))
+            
+            logger.info(f"Query returned {len(items)} workflow executions")
+            return items
+            
+        except Exception as e:
+            logger.error(f"Error querying workflow executions: {str(e)}")
             raise
     
     # ========================================================================

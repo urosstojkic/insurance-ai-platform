@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { apiClient } from '@/services/api.service';
 import { Loader2, CheckCircle2, XCircle, AlertTriangle, ArrowRight, Home } from 'lucide-react';
 import type { WorkflowExecution, WorkflowStep } from '@/types/api.types';
-import { formatDateTime } from '@/lib/utils';
+// import { formatDateTime } from '@/lib/utils';
 import { AgentOutput } from '@/components/AgentOutput';
 import { AgentWorkingBadge } from '@/components/ProcessingAnimation';
 
@@ -80,7 +80,7 @@ export default function QuoteResultPage() {
             <CardDescription>{error || 'Quote not found'}</CardDescription>
           </CardHeader>
           <CardContent className="text-center">
-            <Button onClick={() => navigate('/')}>Return to Dashboard</Button>
+            <Button onClick={() => navigate('/dashboard')}>Return to Dashboard</Button>
           </CardContent>
         </Card>
       </div>
@@ -88,7 +88,7 @@ export default function QuoteResultPage() {
   }
 
   const quote = workflow.output_data?.quote;
-  const decision = workflow.output_data?.decision;
+  // const decision = workflow.output_data?.decision;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4">
@@ -228,7 +228,7 @@ export default function QuoteResultPage() {
 
         {/* Actions */}
         <div className="flex gap-4 justify-center">
-          <Button size="lg" onClick={() => navigate('/')}>
+          <Button size="lg" onClick={() => navigate('/dashboard')}>
             <Home className="mr-2 w-4 h-4" />
             Back to Dashboard
           </Button>

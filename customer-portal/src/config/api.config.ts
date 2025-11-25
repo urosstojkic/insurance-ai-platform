@@ -20,7 +20,8 @@ export const getApiUrl = () => {
     return '/api'; // MSW will intercept these
   }
   
-  return API_CONFIG.AZURE_API_URL;
+  // For Azure, append /api to the base URL
+  return `${API_CONFIG.AZURE_API_URL}/api`;
 };
 
 export const isMockMode = () => API_CONFIG.MODE === 'mock';

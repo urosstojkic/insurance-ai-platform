@@ -347,12 +347,8 @@ Credit Score: {customer_info.get('credit_score', 'Unknown')}
             "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
         })
         
-        workflow_result["quote"] = {
-            "quote_id": quote_data.quote_id,
-            "coverage_type": quote_data.coverage_type,
-            "annual_premium": quote_data.annual_premium,
-            "risk_classification": quote_data.risk_classification
-        }
+        # Store complete quote data in workflow result
+        workflow_result["quote"] = quote_data.model_dump()
         
         # Check if quote was declined
         if quote_data.risk_classification == "Declined":
@@ -572,6 +568,7 @@ class ClaimRequest(BaseModel):
     description: str = Field(..., description="Description of the claim/loss")
     policy_number: Optional[str] = Field(None, description="Policy number if known")
     customer_name: Optional[str] = Field(None, description="Customer name if known")
+    customer_id: Optional[str] = Field(None, description="Customer ID (email) for filtering")
     estimated_amount: Optional[float] = Field(None, description="Estimated loss amount")
 
 
@@ -580,6 +577,34 @@ class QuoteRequest(BaseModel):
     customer_info: Dict[str, Any] = Field(..., description="Customer information")
     coverage_type: str = Field(..., description="Type of coverage requested")
     coverage_amount: Optional[float] = Field(None, description="Desired coverage amount")
+
+
+class CustomerRegistration(BaseModel):
+    """Request model for customer registration."""
+    name: str = Field(..., description="Customer full name", example="John Doe")
+    email: str = Field(..., description="Customer email address", example="john.doe@example.com")
+    phone: str = Field(..., description="Customer phone number", example="+1-555-0123")
+    address: str = Field(..., description="Customer residential address", example="123 Main St, Anytown, USA")
+    age: int = Field(..., description="Customer age", ge=18, le=100, example=35)
+    occupation: Optional[str] = Field(None, description="Customer occupation", example="Software Engineer")
+    maritalStatus: Optional[str] = Field(None, description="Marital status", example="Single")
+    creditScore: Optional[int] = Field(None, description="Credit score", ge=300, le=850, example=720)
+
+
+class CustomerResponse(BaseModel):
+    """Response model for customer data."""
+    id: str = Field(..., description="Customer ID (email)", example="john.doe@example.com")
+    name: str = Field(..., description="Customer full name")
+    email: str = Field(..., description="Customer email address")
+    phone: str = Field(..., description="Customer phone number")
+    address: str = Field(..., description="Customer residential address")
+    age: int = Field(..., description="Customer age")
+    occupation: Optional[str] = Field(None, description="Customer occupation")
+    maritalStatus: Optional[str] = Field(None, description="Marital status")
+    creditScore: Optional[int] = Field(None, description="Credit score")
+    entity_type: str = Field(default="customer", description="Entity type identifier")
+    created_at: Optional[str] = Field(None, description="Creation timestamp")
+    updated_at: Optional[str] = Field(None, description="Last update timestamp")
 
 
 class WorkflowResponse(BaseModel):
@@ -653,6 +678,7 @@ async def process_claim(request: ClaimRequest):
             "claim_number": workflow_id,
             "policy_id": request.policy_number or "UNKNOWN",
             "policy_number": request.policy_number,
+            "customer_id": request.customer_id,
             "customer_name": request.customer_name,
             "description": request.description,
             "estimated_amount": request.estimated_amount,
@@ -900,7 +926,7 @@ async def generate_quote(request: QuoteRequest):
             "id": workflow_id,
             "quote_id": workflow_id,
             "policy_number": workflow_id,
-            "customer_id": request.customer_info.get("name", "UNKNOWN"),
+            "customer_id": request.customer_info.get("email", "UNKNOWN"),
             "customer_info": request.customer_info,
             "coverage_type": request.coverage_type,
             "coverage_amount": request.coverage_amount,
@@ -990,6 +1016,295 @@ async def generate_quote(request: QuoteRequest):
         except:
             pass
         
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# Customer Portal Endpoints
+# ============================================================================
+
+@app.post("/api/customers/register", response_model=Dict[str, Any], tags=["Customer Management"])
+async def register_customer(customer: CustomerRegistration):
+    """Register a new customer in the system.
+    
+    This endpoint creates a new customer profile in the database. The email address
+    is used as the unique customer ID. All customer information is validated before
+    being stored.
+    
+    Args:
+        customer: Customer registration data including personal and contact information
+    
+    Returns:
+        Dict containing the created customer object and success message
+        
+    Raises:
+        HTTPException 400: Missing required fields or validation error
+        HTTPException 409: Customer with this email already exists
+        HTTPException 500: Internal server error during registration
+    
+    Example:
+        POST /api/customers/register
+        {
+            "name": "John Doe",
+            "email": "john.doe@example.com",
+            "phone": "+1-555-0123",
+            "address": "123 Main St, Anytown, USA",
+            "age": 35,
+            "occupation": "Software Engineer",
+            "maritalStatus": "Single",
+            "creditScore": 720
+        }
+    """
+    try:
+        cosmos = get_cosmos_client()
+        logger.info(f"Registering new customer: {customer.email}")
+        
+        # Check if customer already exists
+        existing = await cosmos.get_customer_by_email(customer.email)
+        if existing:
+            raise HTTPException(
+                status_code=409,
+                detail="Customer with this email already exists"
+            )
+        
+        # Prepare customer data
+        customer_data = customer.model_dump()
+        
+        # Create customer in Cosmos DB
+        result = await cosmos.create_customer(customer_data)
+        
+        logger.info(f"Successfully registered customer: {result['id']}")
+        return {
+            "customer": result,
+            "message": "Customer registered successfully"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error registering customer: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/customers/{customer_id}", response_model=Dict[str, Any], tags=["Customer Management"])
+async def get_customer(customer_id: str):
+    """Retrieve customer information by customer ID.
+    
+    Fetches complete customer profile information using the customer ID (email address).
+    
+    Args:
+        customer_id: Customer unique identifier (email address)
+    
+    Returns:
+        Dict containing customer profile data
+        
+    Raises:
+        HTTPException 404: Customer not found
+        HTTPException 500: Internal server error during retrieval
+    
+    Example:
+        GET /api/customers/john.doe@example.com
+    """
+    try:
+        cosmos = get_cosmos_client()
+        logger.info(f"Retrieving customer: {customer_id}")
+        
+        customer = await cosmos.get_customer(customer_id)
+        if not customer:
+            raise HTTPException(status_code=404, detail="Customer not found")
+        
+        return {"customer": customer}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error retrieving customer: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/customers/email/{email}", response_model=Dict[str, Any], tags=["Customer Management"])
+async def get_customer_by_email(email: str):
+    """Check if a customer exists by email address.
+    
+    This endpoint is useful for validating customer existence before registration
+    or for looking up customer information during the login process.
+    
+    Args:
+        email: Customer email address to look up
+    
+    Returns:
+        Dict with 'exists' boolean and 'customer' object (if found)
+        
+    Raises:
+        HTTPException 500: Internal server error during lookup
+    
+    Example:
+        GET /api/customers/email/john.doe@example.com
+        Response: {"exists": true, "customer": {...}}
+    """
+    try:
+        cosmos = get_cosmos_client()
+        logger.info(f"Looking up customer by email: {email}")
+        
+        customer = await cosmos.get_customer_by_email(email)
+        if not customer:
+            return {"customer": None, "exists": False}
+        
+        return {"customer": customer, "exists": True}
+        
+    except Exception as e:
+        logger.error(f"Error looking up customer: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/customer/policies")
+async def get_customer_policies(customer_id: str):
+    """Get all policies for a customer.
+    
+    Args:
+        customer_id: Customer email or ID
+        
+    Returns:
+        List of customer policies
+    """
+    try:
+        cosmos = get_cosmos_client()
+        
+        # Query workflow executions for completed quote workflows
+        workflows = await cosmos.query_workflow_executions(
+            query="SELECT * FROM c WHERE c.workflow_type = 'quote' ORDER BY c.created_at DESC",
+            max_items=100
+        )
+        
+        logger.info(f"Found {len(workflows)} quote workflows total")
+        
+        policies = []
+        for workflow in workflows:
+            # Filter by customer_id from input_data
+            input_data = workflow.get("input_data", {})
+            workflow_customer = input_data.get("customer_id", "")
+            
+            # Also check customer_info.email for matching
+            customer_info = input_data.get("customer_info", {})
+            customer_email = customer_info.get("email", "")
+            
+            logger.info(f"Workflow {workflow.get('workflow_id')}: customer_id={workflow_customer}, email={customer_email}, requested={customer_id}, status={workflow.get('status')}")
+            
+            # Match by customer_id or email
+            if workflow_customer != customer_id and customer_email != customer_id:
+                continue
+            
+            # Extract quote data from workflow output
+            output_data = workflow.get("output_data", {})
+            quote = output_data.get("quote", {})
+            
+            if quote and workflow.get("status") == "completed":
+                # Extract premium amounts
+                annual_premium = quote.get("annual_premium", 0)
+                if isinstance(annual_premium, str):
+                    annual_premium = float(annual_premium.replace("$", "").replace(",", ""))
+                
+                policy = {
+                    "id": workflow.get("workflow_id", ""),
+                    "policy_number": workflow.get("workflow_id", "")[:12].upper(),
+                    "customer_id": customer_id,
+                    "coverage_type": input_data.get("coverage_type", "auto"),
+                    "coverage_amount": input_data.get("coverage_amount", 0),
+                    "annual_premium": annual_premium,
+                    "status": "active",
+                    "effective_date": workflow.get("created_at", ""),
+                    "expiration_date": None,
+                    "created_at": workflow.get("created_at", ""),
+                }
+                policies.append(policy)
+        
+        logger.info(f"Returning {len(policies)} policies for customer {customer_id}")
+        return {"policies": policies}
+        
+    except Exception as e:
+        logger.error(f"Error fetching customer policies: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/customer/claims")
+async def get_customer_claims(customer_id: str):
+    """Get all claims for a customer.
+    
+    Args:
+        customer_id: Customer email or ID
+        
+    Returns:
+        List of customer claims
+    """
+    try:
+        cosmos = get_cosmos_client()
+        
+        # Query workflow executions for claim workflows
+        workflows = await cosmos.query_workflow_executions(
+            query="SELECT * FROM c WHERE c.workflow_type = 'claim' ORDER BY c.created_at DESC",
+            max_items=100
+        )
+        
+        claims = []
+        for workflow in workflows:
+            # Filter by customer_id from input_data
+            input_data = workflow.get("input_data", {})
+            workflow_customer = input_data.get("customer_id", "")
+            
+            # Only show claims that match this customer's email
+            # Skip if customer_id doesn't exist or doesn't match
+            if workflow_customer != customer_id:
+                continue
+            
+            # Extract claim decision from workflow output
+            output_data = workflow.get("output_data", {})
+            
+            if workflow.get("status") == "completed" and output_data:
+                # Map decision to status
+                status_map = {
+                    "APPROVE": "approved",
+                    "PARTIAL_APPROVE": "approved",
+                    "DENY": "denied",
+                    "INVESTIGATE": "processing"
+                }
+                
+                # decision can be a string or dict, handle both
+                decision_value = output_data.get("decision", "")
+                if isinstance(decision_value, dict):
+                    decision_str = decision_value.get("decision", "")
+                else:
+                    decision_str = decision_value
+                
+                # Extract settlement amount - handle both numeric and text values
+                settlement_amount_raw = output_data.get("settlement_amount", "0")
+                settlement_amount = 0
+                
+                if isinstance(settlement_amount_raw, (int, float)):
+                    settlement_amount = float(settlement_amount_raw)
+                elif isinstance(settlement_amount_raw, str):
+                    # Try to parse as currency first
+                    try:
+                        cleaned = settlement_amount_raw.replace("$", "").replace(",", "").strip()
+                        settlement_amount = float(cleaned)
+                    except ValueError:
+                        # If it's text like "Pending further investigation", leave as 0
+                        settlement_amount = 0
+                
+                claim = {
+                    "id": workflow.get("workflow_id", ""),
+                    "claim_number": workflow.get("workflow_id", ""),
+                    "customer_id": customer_id,
+                    "policy_number": input_data.get("policy_number", "UNKNOWN"),
+                    "description": input_data.get("description", "Insurance claim"),
+                    "estimated_amount": input_data.get("estimated_amount", 0),
+                    "settlement_amount": settlement_amount,
+                    "status": status_map.get(decision_str, "processing"),
+                    "fraud_score": output_data.get("fraud_score"),
+                    "created_at": workflow.get("created_at", ""),
+                }
+                claims.append(claim)
+        
+        return {"claims": claims}
+        
+    except Exception as e:
+        logger.error(f"Error fetching customer claims: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 

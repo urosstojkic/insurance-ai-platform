@@ -35,6 +35,25 @@ export default function InsuranceApplication() {
     coverageAmount: '100000',
   });
 
+  // Load customer data from localStorage
+  useEffect(() => {
+    const storedCustomer = localStorage.getItem('currentCustomer');
+    if (storedCustomer) {
+      const customer = JSON.parse(storedCustomer);
+      setFormData(prev => ({
+        ...prev,
+        name: customer.name || '',
+        email: customer.email || '',
+        phone: customer.phone || '',
+        age: customer.age?.toString() || '',
+        address: customer.address || '',
+        occupation: customer.occupation || '',
+        creditScore: customer.creditScore?.toString() || '',
+        maritalStatus: customer.maritalStatus || 'single',
+      }));
+    }
+  }, []);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({
       ...formData,
@@ -354,7 +373,7 @@ export default function InsuranceApplication() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => navigate('/')}
+                  onClick={() => navigate('/dashboard')}
                 >
                   Cancel
                 </Button>

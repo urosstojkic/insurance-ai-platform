@@ -13,6 +13,8 @@ import type {
   Policy,
   WorkflowExecution,
   WorkflowStep,
+  Customer,
+  CustomerRegistration,
 } from '../types/api.types';
 
 class ApiClient {
@@ -98,6 +100,22 @@ class ApiClient {
       params: { customer_id: customerId },
     });
     return response.data.claims || response.data;
+  }
+
+  // Customer registration and management
+  async registerCustomer(customer: CustomerRegistration): Promise<Customer> {
+    const response = await this.client.post('/customers/register', customer);
+    return response.data.customer;
+  }
+
+  async getCustomer(customerId: string): Promise<Customer> {
+    const response = await this.client.get(`/customers/${customerId}`);
+    return response.data.customer;
+  }
+
+  async checkCustomerExists(email: string): Promise<{ exists: boolean; customer: Customer | null }> {
+    const response = await this.client.get(`/customers/email/${email}`);
+    return response.data;
   }
 }
 

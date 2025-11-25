@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { apiClient } from '@/services/api.service';
 import { Loader2, CheckCircle2, XCircle, AlertTriangle, Home } from 'lucide-react';
 import type { WorkflowExecution, WorkflowStep, Claim } from '@/types/api.types';
-import { formatDateTime } from '@/lib/utils';
+// import { formatDateTime } from '@/lib/utils';
 import { AgentOutput } from '@/components/AgentOutput';
 
 export default function ClaimResultPage() {
@@ -89,7 +89,7 @@ export default function ClaimResultPage() {
             <CardDescription>{error || 'Claim not found'}</CardDescription>
           </CardHeader>
           <CardContent className="text-center">
-            <Button onClick={() => navigate('/')}>Return to Dashboard</Button>
+            <Button onClick={() => navigate('/dashboard')}>Return to Dashboard</Button>
           </CardContent>
         </Card>
       </div>
@@ -237,7 +237,7 @@ export default function ClaimResultPage() {
 
         {/* Actions */}
         <div className="flex gap-4 justify-center">
-          <Button size="lg" onClick={() => navigate('/')}>
+          <Button size="lg" onClick={() => navigate('/dashboard')}>
             <Home className="mr-2 w-4 h-4" />
             Back to Dashboard
           </Button>

@@ -11,10 +11,27 @@ import type {
   Claim,
   Policy,
   WorkflowExecution,
-  WorkflowStep
+  WorkflowStep,
+  Customer,
+  CustomerRegistration
 } from '../types/api.types';
 
 // Mock data storage
+const mockCustomers: Customer[] = [
+  {
+    id: 'john.doe@example.com',
+    name: 'John Doe',
+    email: 'john.doe@example.com',
+    phone: '+1 (555) 123-4567',
+    address: '123 Main St, San Francisco, CA 94105',
+    age: 35,
+    occupation: 'Software Engineer',
+    maritalStatus: 'married',
+    creditScore: 750,
+    created_at: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString(),
+  },
+];
+
 const mockClaims: Claim[] = [
   {
     id: 'CLM-001',
@@ -83,7 +100,7 @@ const mockPolicies: Policy[] = [
   },
 ];
 
-const mockWorkflows: WorkflowExecution[] = [];
+// const mockWorkflows: WorkflowExecution[] = [];
 
 // Helper to generate IDs
 const generateId = (prefix: string) => {
@@ -427,5 +444,64 @@ export const handlers = [
       : mockClaims;
 
     return HttpResponse.json({ claims });
+  }),
+
+  // Customer registration
+  http.post('/api/customers/register', async ({ request }) => {
+    await delay(800);
+    const body = await request.json() as CustomerRegistration;
+
+    // Check if customer already exists
+    const exists = mockCustomers.find(c => c.email === body.email);
+    if (exists) {
+      return HttpResponse.json(
+        { detail: 'Customer with this email already exists' },
+        { status: 409 }
+      );
+    }
+
+    // Create new customer
+    const newCustomer: Customer = {
+      id: body.email,
+      ...body,
+      creditScore: body.creditScore || Math.floor(Math.random() * 200) + 600,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    mockCustomers.push(newCustomer);
+
+    return HttpResponse.json({
+      customer: newCustomer,
+      message: 'Customer registered successfully'
+    });
+  }),
+
+  // Get customer by ID
+  http.get('/api/customers/:customerId', async ({ params }) => {
+    await delay(300);
+    const { customerId } = params;
+    const customer = mockCustomers.find(c => c.id === customerId || c.email === customerId);
+
+    if (!customer) {
+      return HttpResponse.json(
+        { detail: 'Customer not found' },
+        { status: 404 }
+      );
+    }
+
+    return HttpResponse.json({ customer });
+  }),
+
+  // Check if customer exists by email
+  http.get('/api/customers/email/:email', async ({ params }) => {
+    await delay(300);
+    const { email } = params;
+    const customer = mockCustomers.find(c => c.email === email);
+
+    return HttpResponse.json({
+      exists: !!customer,
+      customer: customer || null
+    });
   }),
 ];
