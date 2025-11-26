@@ -126,6 +126,11 @@ class FrontierCosmosClient:
             logger.info(f"Created customer: {customer_data['id']}")
             return result
             
+        except exceptions.CosmosResourceExistsError:
+            # Customer with this ID already exists
+            logger.warning(f"Customer already exists: {customer_data.get('id', 'unknown')}")
+            from fastapi import HTTPException
+            raise HTTPException(status_code=409, detail=f"Customer with email {customer_data.get('id')} already exists")
         except Exception as e:
             logger.error(f"Error creating customer: {str(e)}")
             raise

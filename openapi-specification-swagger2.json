@@ -1,0 +1,550 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Frontier Insurance AI Platform",
+    "description": "AI-Agent Native Insurance Platform APIs",
+    "version": "1.0.0"
+  },
+  "host": "frontier-app-dev.blueflower-611629b9.westus2.azurecontainerapps.io",
+  "basePath": "/",
+  "schemes": [
+    "https"
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Root",
+        "description": "Root endpoint with API information.",
+        "operationId": "Root__get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {}
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health Check",
+        "description": "Health check endpoint for load balancers.",
+        "operationId": "Health_check_health_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {}
+          }
+        }
+      }
+    },
+    "/api/claims/process": {
+      "post": {
+        "summary": "Process Claim",
+        "description": "Process an insurance claim through the AI workflow.\n\nThis endpoint accepts a claim description and processes it through:\n1. Claims intake and validation\n2. Fraud detection screening\n3. Claims adjudication\n4. Payment processing (if approved)\n\nArgs:\n    request: ClaimRequest with claim details\n    \nReturns:\n    WorkflowResponse with claim processing results",
+        "operationId": "Process_claim_api_claims_process_post",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ClaimRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "$ref": "#/definitions/WorkflowResponse"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "/api/claims/{claim_id}": {
+      "get": {
+        "summary": "Get Claim Status",
+        "description": "Get the status of a claim by ID.\n\nArgs:\n    claim_id: The claim number/ID\n    \nReturns:\n    Claim status information",
+        "operationId": "Get_claim_status_api_claims__claim_id__get",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {}
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "/api/workflows/{workflow_id}": {
+      "get": {
+        "summary": "Get Workflow Execution",
+        "description": "Get workflow execution details by ID.\n\nArgs:\n    workflow_id: The workflow execution ID (e.g., CLM-20231118120000)\n    \nReturns:\n    Workflow execution information",
+        "operationId": "Get_workflow_execution_api_workflows__workflow_id__get",
+        "parameters": [
+          {
+            "name": "workflow_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {}
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "/api/workflows/{workflow_id}/steps": {
+      "get": {
+        "summary": "Get Workflow Steps",
+        "description": "Get all agent execution steps for a workflow.\n\nThis endpoint returns the detailed step-by-step execution history,\nshowing which agents ran, their inputs/outputs, and execution times.\n\nArgs:\n    workflow_id: The workflow execution ID (e.g., CLM-20231118120000)\n    \nReturns:\n    List of workflow steps with agent execution details",
+        "operationId": "Get_workflow_steps_api_workflows__workflow_id__steps_get",
+        "parameters": [
+          {
+            "name": "workflow_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {}
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "/api/quotes/generate": {
+      "post": {
+        "summary": "Generate Quote",
+        "description": "Generate an insurance quote through the AI workflow.\n\nThis endpoint accepts customer information and generates a quote through:\n1. Customer information validation\n2. Risk assessment\n3. Pricing calculation\n4. Quote generation\n\nArgs:\n    request: QuoteRequest with customer and coverage details\n    \nReturns:\n    WorkflowResponse with quote details",
+        "operationId": "Generate_quote_api_quotes_generate_post",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/QuoteRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "$ref": "#/definitions/WorkflowResponse"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/register": {
+      "post": {
+        "summary": "Register Customer",
+        "description": "Register a new customer in the system.\n\nThis endpoint creates a new customer profile in the database. The email address\nis used as the unique customer ID. All customer information is validated before\nbeing stored.\n\nArgs:\n    customer: Customer registration data including personal and contact information\n\nReturns:\n    Dict containing the created customer object and success message\n    \nRaises:\n    HTTPException 400: Missing required fields or validation error\n    HTTPException 409: Customer with this email already exists\n    HTTPException 500: Internal server error during registration\n\nExample:\n    POST /api/customers/register\n    {\n        \"name\": \"John Doe\",\n        \"email\": \"john.doe@example.com\",\n        \"phone\": \"+1-555-0123\",\n        \"address\": \"123 Main St, Anytown, USA\",\n        \"age\": 35,\n        \"occupation\": \"Software Engineer\",\n        \"maritalStatus\": \"Single\",\n        \"creditScore\": 720\n    }",
+        "operationId": "Register_customer_api_customers_register_post",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CustomerRegistration"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Response Register Customer Api Customers Register Post"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/{customer_id}": {
+      "get": {
+        "summary": "Get Customer",
+        "description": "Retrieve customer information by customer ID.\n\nFetches complete customer profile information using the customer ID (email address).\n\nArgs:\n    customer_id: Customer unique identifier (email address)\n\nReturns:\n    Dict containing customer profile data\n    \nRaises:\n    HTTPException 404: Customer not found\n    HTTPException 500: Internal server error during retrieval\n\nExample:\n    GET /api/customers/john.doe@example.com",
+        "operationId": "Get_customer_api_customers__customer_id__get",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "type": "object",
+              "additionalProperties": true,
+              "title": "Response Get Customer Api Customers  Customer Id  Get"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/email/{email}": {
+      "get": {
+        "summary": "Get Customer By Email",
+        "description": "Check if a customer exists by email address.\n\nThis endpoint is useful for validating customer existence before registration\nor for looking up customer information during the login process.\n\nArgs:\n    email: Customer email address to look up\n\nReturns:\n    Dict with 'exists' boolean and 'customer' object (if found)\n    \nRaises:\n    HTTPException 500: Internal server error during lookup\n\nExample:\n    GET /api/customers/email/john.doe@example.com\n    Response: {\"exists\": true, \"customer\": {...}}",
+        "operationId": "Get_customer_by_email_api_customers_email__email__get",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "type": "object",
+              "additionalProperties": true,
+              "title": "Response Get Customer By Email Api Customers Email  Email  Get"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "/api/customer/policies": {
+      "get": {
+        "summary": "Get Customer Policies",
+        "description": "Get all policies for a customer.\n\nArgs:\n    customer_id: Customer email or ID\n    \nReturns:\n    List of customer policies",
+        "operationId": "Get_customer_policies_api_customer_policies_get",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {}
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "/api/customer/claims": {
+      "get": {
+        "summary": "Get Customer Claims",
+        "description": "Get all claims for a customer.\n\nArgs:\n    customer_id: Customer email or ID\n    \nReturns:\n    List of customer claims",
+        "operationId": "Get_customer_claims_api_customer_claims_get",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {}
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        }
+      }
+    },
+    "/api/copilot/action": {
+      "post": {
+        "summary": "Copilot Action",
+        "description": "Generic endpoint for Copilot Studio actions.\n\nThis endpoint accepts Power Virtual Agents / Copilot Studio\naction requests and routes them to appropriate workflows.",
+        "operationId": "Copilot_action_api_copilot_action_post",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {}
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "ClaimRequest": {
+      "properties": {
+        "description": {
+          "type": "string",
+          "title": "Description",
+          "description": "Description of the claim/loss"
+        },
+        "policy_number": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "customer_name": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "customer_id": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "estimated_amount": {
+          "type": "number",
+          "x-nullable": true
+        }
+      },
+      "type": "object",
+      "required": [
+        "description"
+      ],
+      "title": "ClaimRequest",
+      "description": "Request model for claims processing."
+    },
+    "CustomerRegistration": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "title": "Name",
+          "description": "Customer full name",
+          "example": "John Doe"
+        },
+        "email": {
+          "type": "string",
+          "title": "Email",
+          "description": "Customer email address",
+          "example": "john.doe@example.com"
+        },
+        "phone": {
+          "type": "string",
+          "title": "Phone",
+          "description": "Customer phone number",
+          "example": "+1-555-0123"
+        },
+        "address": {
+          "type": "string",
+          "title": "Address",
+          "description": "Customer residential address",
+          "example": "123 Main St, Anytown, USA"
+        },
+        "age": {
+          "type": "integer",
+          "maximum": 100.0,
+          "minimum": 18.0,
+          "title": "Age",
+          "description": "Customer age",
+          "example": 35
+        },
+        "occupation": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "maritalStatus": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "creditScore": {
+          "type": "integer",
+          "maximum": 850.0,
+          "minimum": 300.0,
+          "x-nullable": true
+        }
+      },
+      "type": "object",
+      "required": [
+        "name",
+        "email",
+        "phone",
+        "address",
+        "age"
+      ],
+      "title": "CustomerRegistration",
+      "description": "Request model for customer registration."
+    },
+    "HTTPValidationError": {
+      "properties": {
+        "detail": {
+          "items": {
+            "$ref": "#/definitions/ValidationError"
+          },
+          "type": "array",
+          "title": "Detail"
+        }
+      },
+      "type": "object",
+      "title": "HTTPValidationError"
+    },
+    "QuoteRequest": {
+      "properties": {
+        "customer_info": {
+          "additionalProperties": true,
+          "type": "object",
+          "title": "Customer Info",
+          "description": "Customer information"
+        },
+        "coverage_type": {
+          "type": "string",
+          "title": "Coverage Type",
+          "description": "Type of coverage requested"
+        },
+        "coverage_amount": {
+          "type": "number",
+          "x-nullable": true
+        }
+      },
+      "type": "object",
+      "required": [
+        "customer_info",
+        "coverage_type"
+      ],
+      "title": "QuoteRequest",
+      "description": "Request model for insurance quote."
+    },
+    "ValidationError": {
+      "properties": {
+        "loc": {
+          "items": {
+            "type": "string",
+            "x-nullable": true
+          },
+          "type": "array",
+          "title": "Location"
+        },
+        "msg": {
+          "type": "string",
+          "title": "Message"
+        },
+        "type": {
+          "type": "string",
+          "title": "Error Type"
+        }
+      },
+      "type": "object",
+      "required": [
+        "loc",
+        "msg",
+        "type"
+      ],
+      "title": "ValidationError"
+    },
+    "WorkflowResponse": {
+      "properties": {
+        "workflow_id": {
+          "type": "string",
+          "title": "Workflow Id",
+          "description": "Unique workflow execution ID"
+        },
+        "status": {
+          "type": "string",
+          "title": "Status",
+          "description": "Workflow status"
+        },
+        "result": {
+          "additionalProperties": true,
+          "type": "object",
+          "x-nullable": true
+        },
+        "message": {
+          "type": "string",
+          "title": "Message",
+          "description": "Human-readable message"
+        },
+        "timestamp": {
+          "type": "string",
+          "title": "Timestamp"
+        }
+      },
+      "type": "object",
+      "required": [
+        "workflow_id",
+        "status",
+        "message"
+      ],
+      "title": "WorkflowResponse",
+      "description": "Standard response from workflow execution."
+    }
+  }
+}
