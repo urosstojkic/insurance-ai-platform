@@ -88,7 +88,9 @@ export default function QuoteResultPage() {
   }
 
   const quote = workflow.output_data?.quote;
-  // const decision = workflow.output_data?.decision;
+  const underwriting = workflow.output_data?.underwriting;
+  const isDeclined = underwriting?.decision === 'DECLINE' || quote?.risk_classification === 'Declined';
+  const status = workflow.output_data?.status;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4">
@@ -99,8 +101,60 @@ export default function QuoteResultPage() {
           <p className="text-muted-foreground">Workflow ID: {workflowId}</p>
         </div>
 
+        {/* Declined Banner */}
+        {isDeclined && (
+          <Card className="border-red-300 bg-red-50">
+            <CardContent className="py-6">
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
+                    <XCircle className="w-7 h-7 text-red-600" />
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-red-900 mb-2">Quote Application Declined</h3>
+                  <p className="text-red-800 mb-3">
+                    Unfortunately, we are unable to offer you insurance coverage at this time.
+                  </p>
+                  {underwriting?.rationale && (
+                    <div className="bg-white/50 rounded-lg p-3 mb-3">
+                      <p className="text-sm font-medium text-red-900 mb-1">Reason:</p>
+                      <p className="text-sm text-red-800">{underwriting.rationale}</p>
+                    </div>
+                  )}
+                  {underwriting?.risk_factors && underwriting.risk_factors.length > 0 && (
+                    <div className="bg-white/50 rounded-lg p-3">
+                      <p className="text-sm font-medium text-red-900 mb-2">Risk Factors Identified:</p>
+                      <ul className="list-disc list-inside space-y-1">
+                        {underwriting.risk_factors.map((factor: string, idx: number) => (
+                          <li key={idx} className="text-sm text-red-800">{factor}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Status-based Alert Banner */}
+        {!isDeclined && status === 'declined_underwriting' && (
+          <Card className="border-red-300 bg-red-50">
+            <CardContent className="py-6">
+              <div className="flex items-center gap-3">
+                <XCircle className="w-8 h-8 text-red-600" />
+                <div>
+                  <h3 className="text-lg font-bold text-red-900">Application Declined</h3>
+                  <p className="text-sm text-red-800">Your quote application did not meet our underwriting criteria.</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Quote Summary */}
-        {quote && (
+        {quote && !isDeclined && (
           <Card>
             <CardHeader>
               <div className="flex items-start justify-between">
@@ -232,8 +286,8 @@ export default function QuoteResultPage() {
             <Home className="mr-2 w-4 h-4" />
             Back to Dashboard
           </Button>
-          {quote && quote.risk_classification !== 'Declined' && (
-            <Button size="lg" variant="outline">
+          {!isDeclined && quote && (
+            <Button size="lg" variant="default">
               <ArrowRight className="mr-2 w-4 h-4" />
               Proceed with Application
             </Button>

@@ -98,6 +98,8 @@ export default function ClaimResultPage() {
 
   const result = workflow.output_data || {};
   const decision = result.decision || result.settlement?.decision;
+  const isDenied = decision === 'DENY' || decision === 'DENIED';
+  const denialReason = result.settlement?.denial_reason || result.denial_reason;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 py-12 px-4">
@@ -107,6 +109,49 @@ export default function ClaimResultPage() {
           <h1 className="text-4xl font-bold text-gray-900 mb-2">Claim Status</h1>
           <p className="text-muted-foreground">Claim Number: {workflowId}</p>
         </div>
+
+        {/* Denied Banner */}
+        {isDenied && (
+          <Card className="border-red-300 bg-red-50">
+            <CardContent className="py-6">
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
+                    <XCircle className="w-7 h-7 text-red-600" />
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-red-900 mb-2">Claim Denied</h3>
+                  <p className="text-red-800 mb-3">
+                    We regret to inform you that your claim has been denied and will not be paid.
+                  </p>
+                  {denialReason && (
+                    <div className="bg-white/50 rounded-lg p-3 mb-3">
+                      <p className="text-sm font-medium text-red-900 mb-1">Reason for Denial:</p>
+                      <p className="text-sm text-red-800">{denialReason}</p>
+                    </div>
+                  )}
+                  {result.fraud_score > 50 && (
+                    <div className="bg-white/50 rounded-lg p-3">
+                      <p className="text-sm font-medium text-red-900 mb-1">Additional Information:</p>
+                      <p className="text-sm text-red-800">
+                        This claim was flagged during our fraud detection review process (Risk Score: {result.fraud_score}/100).
+                      </p>
+                    </div>
+                  )}
+                  <div className="mt-4 text-sm text-red-800">
+                    <p className="font-medium">What you can do:</p>
+                    <ul className="list-disc list-inside mt-2 space-y-1">
+                      <li>Review the denial reason carefully</li>
+                      <li>Contact our claims department if you have questions</li>
+                      <li>You may appeal this decision within 30 days</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Claim Summary */}
         <Card>
@@ -187,14 +232,14 @@ export default function ClaimResultPage() {
               </div>
             )}
 
-            {decision === 'DENY' && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+            {decision === 'INVESTIGATE' && (
+              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2">
-                  <XCircle className="w-5 h-5 text-red-600" />
-                  <h3 className="font-semibold text-red-800">Claim Denied</h3>
+                  <AlertTriangle className="w-5 h-5 text-yellow-600" />
+                  <h3 className="font-semibold text-yellow-800">Additional Investigation Required</h3>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Unfortunately, your claim could not be approved at this time.
+                  Your claim requires further investigation. We'll contact you within 2-3 business days.
                 </p>
               </div>
             )}

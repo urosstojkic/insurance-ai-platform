@@ -224,6 +224,10 @@ coverage_details must be array of strings
 async def underwriting_agent_foundry(application_review: str, foundry_client: FoundryAgentClient) -> UnderwritingDecision:
     """Call frontier-underwriting to make underwriting decision.
     
+    The underwriting agent uses grounding data (Underwriting Guidelines) in AI Foundry
+    to make decisions based on hard business rules (age limits, credit score thresholds, etc.)
+    combined with AI-driven risk assessment.
+    
     Args:
         application_review: Application review data
         foundry_client: Initialized FoundryAgentClient instance
@@ -233,20 +237,35 @@ async def underwriting_agent_foundry(application_review: str, foundry_client: Fo
     """
     message = f"""{application_review}
 
-IMPORTANT: Respond with ONLY valid JSON. ALL fields required. Use EXACT format:
+CRITICAL INSTRUCTIONS:
+1. FIRST, check the Underwriting Guidelines knowledge base for HARD DECLINE RULES
+2. If any hard decline rule is violated, immediately return DECLINE decision with specific reason
+3. Review ALL customer information provided
+4. After your analysis, respond with ONLY valid JSON (no other text)
+5. ALL fields below are required
+
+Required JSON format:
 {{
   "decision": "APPROVE",
   "risk_tier": "Low",
   "risk_score": 35,
   "risk_factors": [],
   "conditions": [],
-  "rationale": "Application approved",
+  "rationale": "Application approved based on underwriting guidelines",
   "loss_ratio_prediction": "Below average",
   "recommended_action": "Issue policy"
 }}
 
-decision MUST be: APPROVE, DECLINE, or REFER (all caps)
-risk_tier MUST be: Low, Medium, High, or Unacceptable
+DECISION RULES:
+- decision MUST be: APPROVE, DECLINE, or REFER (all caps)
+- ALWAYS check your Underwriting Guidelines knowledge base FIRST for hard decline rules
+- If guidelines show a DECLINE rule is violated (e.g., age > 80 for auto insurance), use DECLINE
+- Include the specific guideline violation in your rationale
+- Use REFER if critical information is missing but no hard rules are violated
+- Use APPROVE only if no hard decline rules are violated AND all required fields are present
+- risk_tier MUST be: Low, Medium, High, or Unacceptable
+- If DECLINE: set risk_tier to "Unacceptable" and list violations in risk_factors
+- Respond with ONLY the JSON object, nothing else
 """
     
     response_text = await foundry_client.call_agent(
