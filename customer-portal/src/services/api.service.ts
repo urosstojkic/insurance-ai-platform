@@ -117,6 +117,11 @@ class ApiClient {
     const response = await this.client.get(`/customers/email/${email}`);
     return response.data;
   }
+
+  async provideAdditionalQuoteInfo(workflowId: string, additionalData: Record<string, any>): Promise<any> {
+    const response = await this.client.patch(`/quotes/${workflowId}/provide-info`, additionalData);
+    return response.data;
+  }
 }
 
 // Export singleton instance

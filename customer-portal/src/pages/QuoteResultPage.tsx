@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { apiClient } from '@/services/api.service';
-import { Loader2, CheckCircle2, XCircle, AlertTriangle, ArrowRight, Home } from 'lucide-react';
+import { Loader2, CheckCircle2, XCircle, AlertTriangle, ArrowRight, Home, Info } from 'lucide-react';
 import type { WorkflowExecution, WorkflowStep } from '@/types/api.types';
 // import { formatDateTime } from '@/lib/utils';
 import { AgentOutput } from '@/components/AgentOutput';
@@ -16,6 +18,8 @@ export default function QuoteResultPage() {
   const [steps, setSteps] = useState<WorkflowStep[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [additionalInfo, setAdditionalInfo] = useState<Record<string, any>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (workflowId) {
@@ -41,6 +45,24 @@ export default function QuoteResultPage() {
       console.error('Error loading workflow:', err);
       setError(err.message);
       setIsLoading(false);
+    }
+  };
+
+  const handleProvideAdditionalInfo = async () => {
+    if (!workflowId) return;
+
+    setIsSubmitting(true);
+    try {
+      const response = await apiClient.provideAdditionalQuoteInfo(workflowId, additionalInfo);
+      
+      // Reload workflow to see updated status
+      await loadWorkflowDetails();
+      setAdditionalInfo({});
+    } catch (err: any) {
+      console.error('Error submitting additional info:', err);
+      alert(err.response?.data?.detail || err.message || 'Failed to submit additional information');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -88,6 +110,9 @@ export default function QuoteResultPage() {
   }
 
   const quote = workflow.output_data?.quote;
+  const underwriting = workflow.output_data?.underwriting;
+  const status = workflow.output_data?.status;
+  const isPendingInfo = status === 'pending_additional_info';
   // const decision = workflow.output_data?.decision;
 
   return (
@@ -184,6 +209,92 @@ export default function QuoteResultPage() {
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                 <p className="text-sm font-medium mb-2">Next Steps:</p>
                 <p className="text-sm text-muted-foreground">{quote.next_steps}</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Additional Information Required - MOVED TO TOP */}
+        {isPendingInfo && underwriting && (
+          <Card className="border-yellow-400 bg-yellow-50 shadow-lg mb-6">
+            <CardHeader>
+              <div className="flex items-start gap-3">
+                <Info className="w-6 h-6 text-yellow-600 flex-shrink-0 mt-1" />
+                <div className="flex-1">
+                  <CardTitle className="text-yellow-900 text-xl">⚠️ Action Required</CardTitle>
+                  <CardDescription className="text-yellow-800 mt-1 font-medium">
+                    Please provide additional information to complete your quote
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {underwriting.rationale && (
+                <div className="bg-white rounded-lg p-4 border border-yellow-300 shadow-sm">
+                  <p className="text-sm font-medium text-gray-900 mb-1">Why we need this:</p>
+                  <p className="text-sm text-gray-700">{underwriting.rationale}</p>
+                </div>
+              )}
+
+              <div className="bg-white rounded-lg p-4 border border-yellow-200 space-y-4">
+                <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                  <span className="text-red-500">*</span>
+                  Required Information
+                </h3>
+                {underwriting.required_fields?.map((field: string) => (
+                  <div key={field} className="space-y-2">
+                    <Label htmlFor={field} className="text-gray-900 font-medium">
+                      {field.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                      <span className="text-red-500 ml-1">*</span>
+                    </Label>
+                    {underwriting.field_descriptions?.[field] && (
+                      <p className="text-xs text-gray-600 bg-gray-50 p-2 rounded border border-gray-200">
+                        💡 {underwriting.field_descriptions[field]}
+                      </p>
+                    )}
+                    <Input
+                      id={field}
+                      type={field.includes('score') ? 'number' : 'text'}
+                      placeholder={`Enter ${field.replace(/_/g, ' ')}`}
+                      value={additionalInfo[field] || ''}
+                      onChange={(e) => setAdditionalInfo({
+                        ...additionalInfo,
+                        [field]: field.includes('score') ? parseInt(e.target.value) || 0 : e.target.value
+                      })}
+                      className="bg-white border-gray-300"
+                      required
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex gap-3">
+                <Button 
+                  onClick={handleProvideAdditionalInfo}
+                  disabled={isSubmitting || !underwriting.required_fields?.every(f => additionalInfo[f])}
+                  className="flex-1 bg-yellow-600 hover:bg-yellow-700"
+                  size="lg"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="mr-2 w-4 h-4 animate-spin" />
+                      Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <ArrowRight className="mr-2 w-4 h-4" />
+                      Submit & Continue
+                    </>
+                  )}
+                </Button>
+                <Button 
+                  variant="outline"
+                  onClick={() => navigate('/dashboard')}
+                  disabled={isSubmitting}
+                  size="lg"
+                >
+                  Save for Later
+                </Button>
               </div>
             </CardContent>
           </Card>

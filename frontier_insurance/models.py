@@ -51,6 +51,10 @@ class UnderwritingDecision(BaseModel):
     rationale: str
     loss_ratio_prediction: str
     recommended_action: str
+    # Fields for REFER decisions requiring additional information
+    additional_info_required: bool = Field(default=False)
+    required_fields: list[str] = Field(default_factory=list)  # List of field names needed
+    field_descriptions: dict[str, str] = Field(default_factory=dict)  # Field name -> description
 
 
 class PricingDecision(BaseModel):
@@ -116,8 +120,12 @@ class FraudAssessment(BaseModel):
 class ClaimSettlement(BaseModel):
     """Final claim settlement decision."""
 
-    decision: Literal["APPROVE", "PARTIAL_APPROVE", "DENY", "INVESTIGATE"]
+    decision: Literal["APPROVE", "PARTIAL_APPROVE", "DENY", "INVESTIGATE", "MORE_INFO_REQUIRED"]
     settlement_amount: str
+    # Fields for claims requiring additional information
+    additional_info_required: bool = Field(default=False)
+    required_information: list[str] = Field(default_factory=list)  # List of information needed
+    clarifying_questions: list[str] = Field(default_factory=list)  # Questions for customer
     denial_reason: str
     payment_method: str
     payment_timeline: str

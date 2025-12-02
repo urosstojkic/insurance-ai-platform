@@ -423,14 +423,27 @@ Fraud Assessment:
         workflow_result["underwriting"] = {
             "decision": underwriting_data.decision,
             "risk_tier": underwriting_data.risk_tier,
-            "risk_score": underwriting_data.risk_score
+            "risk_score": underwriting_data.risk_score,
+            "risk_factors": underwriting_data.risk_factors,
+            "conditions": underwriting_data.conditions,
+            "rationale": underwriting_data.rationale,
+            "additional_info_required": underwriting_data.additional_info_required,
+            "required_fields": underwriting_data.required_fields,
+            "field_descriptions": underwriting_data.field_descriptions
         }
         
         # Check underwriting decision
-        if underwriting_data.decision != "APPROVE":
-            workflow_result["status"] = f"declined_underwriting_{underwriting_data.decision.lower()}"
+        if underwriting_data.decision == "DECLINE":
+            workflow_result["status"] = "declined_underwriting"
             workflow_result["total_steps"] = step_number
             return workflow_result
+        elif underwriting_data.decision == "REFER":
+            # Mark as pending additional information
+            workflow_result["status"] = "pending_additional_info"
+            workflow_result["total_steps"] = step_number
+            # Don't proceed to pricing - wait for customer to provide info
+            return workflow_result
+        # If APPROVE, continue to pricing
         
         # Step 4: Pricing Agent
         step_number += 1
@@ -1019,6 +1032,268 @@ async def generate_quote(request: QuoteRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.patch("/api/quotes/{workflow_id}/provide-info", response_model=Dict[str, Any])
+async def provide_additional_quote_info(workflow_id: str, additional_data: Dict[str, Any]):
+    """Provide additional information for a REFER quote decision.
+    
+    When underwriting returns REFER with required additional information,
+    customers can use this endpoint to provide the missing data and resume
+    the workflow from underwriting.
+    
+    Args:
+        workflow_id: The quote workflow ID
+        additional_data: Dictionary with additional customer information
+        
+    Returns:
+        Updated workflow with new underwriting decision
+    """
+    try:
+        logger.info(f"Providing additional info for quote: {workflow_id}")
+        
+        cosmos = get_cosmos_client()
+        
+        # Get existing workflow
+        workflow = await cosmos.get_workflow_execution(workflow_id)
+        if not workflow:
+            raise HTTPException(status_code=404, detail="Quote not found")
+        
+        # Check if workflow is in pending_additional_info state
+        output_data = workflow.get("output_data", {})
+        if output_data.get("status") != "pending_additional_info":
+            raise HTTPException(
+                status_code=400,
+                detail=f"Quote is not waiting for additional information. Current status: {output_data.get('status')}"
+            )
+        
+        # Merge additional data into customer_info
+        input_data = workflow.get("input_data", {})
+        customer_info = input_data.get("customer_info", {})
+        customer_info.update(additional_data)
+        
+        logger.info(f"Re-running underwriting with additional info for {workflow_id}")
+        
+        # Create AI Foundry client
+        foundry_base_url = os.getenv("AI_FOUNDRY_BASE_URL")
+        if not foundry_base_url:
+            raise ValueError("AI_FOUNDRY_BASE_URL environment variable not set")
+        
+        foundry_client = FoundryAgentClient(foundry_base_url, ai_foundry_credential)
+        
+        # Get fraud assessment from previous workflow
+        fraud_data = output_data.get("fraud_assessment", {})
+        quote_data = output_data.get("quote", {})
+        
+        # Re-run underwriting with updated info
+        underwriting_input = f"""NEW INSURANCE APPLICATION (RESUBMISSION - Complete Information Now Provided)
+
+CUSTOMER INFORMATION (ALL DATA):
+Name: {customer_info.get('name', 'Unknown')}
+Age: {customer_info.get('age', 'Unknown')}
+Email: {customer_info.get('email', 'Unknown')}
+Credit Score: {customer_info.get('credit_score', 'Not Provided')}
+Occupation: {customer_info.get('occupation', 'Not Provided')}
+Driving Record: {customer_info.get('driving_record', 'Not Provided')}
+Medical History: {customer_info.get('medical_history', 'Not Provided')}
+
+POLICY DETAILS:
+Coverage Type: {input_data.get('coverage_type')}
+Requested Coverage: ${input_data.get('coverage_amount', 100000):,.0f}
+
+NEWLY PROVIDED FIELDS (just submitted by customer):
+{chr(10).join(f'- {k}: {v}' for k, v in additional_data.items())}
+
+PREVIOUS ASSESSMENT:
+Quote: {quote_data.get('annual_premium', 'N/A')} ({quote_data.get('risk_classification', 'N/A')})
+Fraud Score: {fraud_data.get('fraud_risk_score', 0)} ({fraud_data.get('risk_level', 'Unknown')})
+
+IMPORTANT: Review the COMPLETE customer information above. All required fields should now be present.
+"""
+        
+        step_start = datetime.utcnow()
+        underwriting_data = await underwriting_agent_foundry(underwriting_input, foundry_client)
+        
+        # Get current step number
+        steps = await cosmos.list_workflow_steps(workflow_id)
+        next_step_number = len(steps) + 1
+        
+        # Log new underwriting step
+        await cosmos.create_workflow_step({
+            "execution_id": workflow_id,
+            "step_number": next_step_number,
+            "agent_name": "Underwriting Agent (Resubmission)",
+            "agent_type": "underwriting",
+            "input_summary": f"Resubmit with additional info: {list(additional_data.keys())}",
+            "output_data": underwriting_data.model_dump(),
+            "status": "completed",
+            "started_at": step_start.isoformat(),
+            "completed_at": datetime.utcnow().isoformat(),
+            "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
+        })
+        
+        # Update workflow output
+        output_data["underwriting"] = {
+            "decision": underwriting_data.decision,
+            "risk_tier": underwriting_data.risk_tier,
+            "risk_score": underwriting_data.risk_score,
+            "risk_factors": underwriting_data.risk_factors,
+            "conditions": underwriting_data.conditions,
+            "rationale": underwriting_data.rationale,
+            "additional_info_required": underwriting_data.additional_info_required,
+            "required_fields": underwriting_data.required_fields,
+            "field_descriptions": underwriting_data.field_descriptions
+        }
+        
+        # Check new decision
+        if underwriting_data.decision == "DECLINE":
+            output_data["status"] = "declined_underwriting"
+            logger.info(f"Quote {workflow_id} declined after resubmission")
+        elif underwriting_data.decision == "REFER":
+            output_data["status"] = "pending_additional_info"
+            logger.info(f"Quote {workflow_id} still needs more info after resubmission")
+        elif underwriting_data.decision == "APPROVE":
+            # Continue to pricing
+            logger.info(f"Quote {workflow_id} approved, continuing to pricing")
+            next_step_number += 1
+            step_start = datetime.utcnow()
+            
+            pricing_input = f"""PRICING REQUEST
+
+Customer: {customer_info.get('name')}
+Policy Type: {input_data.get('coverage_type')}
+Coverage Amount: ${input_data.get('coverage_amount'):,.0f}
+
+Underwriting Results:
+- Decision: {underwriting_data.decision}
+- Risk Tier: {underwriting_data.risk_tier}
+- Risk Score: {underwriting_data.risk_score}
+- Risk Factors: {', '.join(underwriting_data.risk_factors)}
+
+Initial Quote Premium: {quote_data.get('annual_premium', 'N/A')}
+"""
+            
+            pricing_data = await pricing_agent_foundry(pricing_input, foundry_client)
+            
+            await cosmos.create_workflow_step({
+                "execution_id": workflow_id,
+                "step_number": next_step_number,
+                "agent_name": "Pricing Agent",
+                "agent_type": "pricing",
+                "input_summary": f"Calculate final pricing for {customer_info.get('name')}",
+                "output_data": pricing_data.model_dump(),
+                "status": "completed",
+                "started_at": step_start.isoformat(),
+                "completed_at": datetime.utcnow().isoformat(),
+                "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
+            })
+            
+            output_data["pricing"] = {
+                "base_premium": pricing_data.base_premium,
+                "final_annual_premium": pricing_data.final_annual_premium,
+                "final_monthly_premium": pricing_data.final_monthly_premium,
+                "discount_percentage": pricing_data.total_discount_percentage,
+                "discounts": pricing_data.discounts_applied
+            }
+            
+            # Continue with policy issuance
+            next_step_number += 1
+            step_start = datetime.utcnow()
+            
+            policy_input = f"""POLICY ISSUANCE REQUEST
+
+Customer: {customer_info.get('name')}
+Email: {customer_info.get('email')}
+Coverage: {input_data.get('coverage_type')}
+Coverage Amount: ${input_data.get('coverage_amount'):,.0f}
+Annual Premium: {pricing_data.final_annual_premium}
+Risk Tier: {underwriting_data.risk_tier}
+"""
+            
+            policy_data = await policy_admin_foundry(policy_input, foundry_client)
+            
+            await cosmos.create_workflow_step({
+                "execution_id": workflow_id,
+                "step_number": next_step_number,
+                "agent_name": "Policy Admin Agent",
+                "agent_type": "policy",
+                "input_summary": f"Issue policy for {customer_info.get('name')}",
+                "output_data": policy_data.model_dump(),
+                "status": "completed",
+                "started_at": step_start.isoformat(),
+                "completed_at": datetime.utcnow().isoformat(),
+                "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
+            })
+            
+            output_data["policy"] = {
+                "policy_number": policy_data.policy_number,
+                "effective_date": policy_data.effective_date,
+                "expiration_date": policy_data.expiration_date
+            }
+            
+            # Generate invoice
+            next_step_number += 1
+            step_start = datetime.utcnow()
+            
+            billing_input = f"""INVOICE GENERATION REQUEST
+
+Policy Number: {policy_data.policy_number}
+Customer: {customer_info.get('name')}
+Annual Premium: {pricing_data.final_annual_premium}
+Billing Period: {policy_data.effective_date} to {policy_data.expiration_date}
+"""
+            
+            invoice_data = await billing_agent_foundry(billing_input, foundry_client)
+            
+            await cosmos.create_workflow_step({
+                "execution_id": workflow_id,
+                "step_number": next_step_number,
+                "agent_name": "Billing Agent",
+                "agent_type": "billing",
+                "input_summary": f"Generate invoice for {customer_info.get('name')}",
+                "output_data": invoice_data.model_dump(),
+                "status": "completed",
+                "started_at": step_start.isoformat(),
+                "completed_at": datetime.utcnow().isoformat(),
+                "duration_ms": int((datetime.utcnow() - step_start).total_seconds() * 1000)
+            })
+            
+            output_data["billing"] = {
+                "invoice_number": invoice_data.invoice_number,
+                "amount_due": invoice_data.amount_due,
+                "due_date": invoice_data.due_date
+            }
+            
+            output_data["status"] = "completed"
+            output_data["total_steps"] = next_step_number
+        
+        # Update workflow execution
+        await cosmos.update_workflow_execution(workflow_id, {
+            "output_data": output_data,
+            "updated_at": datetime.utcnow().isoformat()
+        })
+        
+        # Update input data with additional info
+        input_data["customer_info"] = customer_info
+        await cosmos.update_workflow_execution(workflow_id, {
+            "input_data": input_data
+        })
+        
+        return {
+            "workflow_id": workflow_id,
+            "status": output_data.get("status"),
+            "underwriting": output_data.get("underwriting"),
+            "pricing": output_data.get("pricing"),
+            "policy": output_data.get("policy"),
+            "billing": output_data.get("billing"),
+            "message": "Additional information processed successfully"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error providing additional quote info: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ============================================================================
 # Customer Portal Endpoints
 # ============================================================================
@@ -1305,6 +1580,47 @@ async def get_customer_claims(customer_id: str):
         
     except Exception as e:
         logger.error(f"Error fetching customer claims: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/customer/workflows")
+async def get_customer_workflows(customer_id: str):
+    """Get all workflow executions for a customer.
+    
+    Args:
+        customer_id: Customer email or ID
+        
+    Returns:
+        List of workflow executions (quotes, claims, etc)
+    """
+    try:
+        cosmos = get_cosmos_client()
+        
+        # Query all workflow executions for this customer
+        workflows = await cosmos.query_workflow_executions(
+            query="SELECT * FROM c ORDER BY c.created_at DESC",
+            max_items=100
+        )
+        
+        # Filter workflows that belong to this customer
+        customer_workflows = []
+        for workflow in workflows:
+            input_data = workflow.get("input_data", {})
+            
+            # Check if this workflow belongs to the customer
+            workflow_customer = (
+                input_data.get("customer_id") or 
+                input_data.get("customer_info", {}).get("email") or
+                input_data.get("customer_email")
+            )
+            
+            if workflow_customer == customer_id:
+                customer_workflows.append(workflow)
+        
+        return {"workflows": customer_workflows}
+        
+    except Exception as e:
+        logger.error(f"Error fetching customer workflows: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 

@@ -81,14 +81,52 @@ class FoundryAgentClient:
 
             result = response.json()
             
+            # Debug: Log full response for troubleshooting
+            logger.info(f"Full response from {agent_name}: {json.dumps(result, indent=2)[:1000]}")
+            
             # Extract content from the Responses API format
             # Response structure: {"output": [{"type": "message", "content": [{"type": "output_text", "text": "..."}]}]}
             if "output" in result and len(result["output"]) > 0:
-                message = result["output"][0]
-                if "content" in message and len(message["content"]) > 0:
-                    content = message["content"][0].get("text", "")
-                else:
-                    content = json.dumps(message)
+                # Agents may return multiple output items (e.g., file_search_call, then message)
+                # We need to find the actual message/text response
+                content = None
+                
+                for output_item in result["output"]:
+                    message = output_item
+                    
+                    # Skip file_search_call and other intermediate steps
+                    if message.get("type") == "file_search_call":
+                        logger.info(f"Agent {agent_name} performed file search")
+                        continue
+                    
+                    # Handle reasoning model format (o1/o4/GPT-5.1)
+                    if message.get("type") == "reasoning":
+                        # Reasoning models have a "summary" array with content items
+                        if "summary" in message and len(message["summary"]) > 0:
+                            # Extract text from summary content items
+                            summary_texts = []
+                            for item in message["summary"]:
+                                if isinstance(item, dict) and "text" in item:
+                                    summary_texts.append(item["text"])
+                                elif isinstance(item, dict) and "type" in item and item["type"] == "output_text":
+                                    summary_texts.append(item.get("text", ""))
+                            content = "\n".join(summary_texts) if summary_texts else None
+                        else:
+                            # Reasoning model returned empty summary - this is a limitation
+                            logger.error(f"Reasoning model {agent_name} returned empty summary. Reasoning models (o1/o4/GPT-5.1) don't support structured JSON output well via Responses API. Consider switching to GPT-4 for this agent or using chat completion API instead.")
+                            raise ValueError(f"Reasoning model {agent_name} did not return usable content. Please reconfigure the agent to use GPT-4 or GPT-4o for structured JSON responses.")
+                    # Handle standard message format
+                    elif "content" in message and len(message["content"]) > 0:
+                        content = message["content"][0].get("text", "")
+                    
+                    # If we found content, use it
+                    if content:
+                        break
+                
+                # If no content found in any output item, log and use full result
+                if not content:
+                    logger.warning(f"Could not extract text content from agent {agent_name} response")
+                    content = json.dumps(result)
             elif "choices" in result:
                 # Fallback to OpenAI format if present
                 content = result["choices"][0]["message"]["content"]

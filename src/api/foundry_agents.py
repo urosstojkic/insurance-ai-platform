@@ -233,20 +233,41 @@ async def underwriting_agent_foundry(application_review: str, foundry_client: Fo
     """
     message = f"""{application_review}
 
-IMPORTANT: Respond with ONLY valid JSON. ALL fields required. Use EXACT format:
+CRITICAL INSTRUCTIONS:
+1. Review the application data above using your knowledge base
+2. After your analysis, respond with ONLY valid JSON (no other text)
+3. ALL fields below are required
+
+Required JSON format:
 {{
   "decision": "APPROVE",
   "risk_tier": "Low",
   "risk_score": 35,
   "risk_factors": [],
   "conditions": [],
-  "rationale": "Application approved",
+  "rationale": "Application approved based on underwriting guidelines",
   "loss_ratio_prediction": "Below average",
-  "recommended_action": "Issue policy"
+  "recommended_action": "Issue policy",
+  "additional_info_required": false,
+  "required_fields": [],
+  "field_descriptions": {{}}
 }}
 
-decision MUST be: APPROVE, DECLINE, or REFER (all caps)
-risk_tier MUST be: Low, Medium, High, or Unacceptable
+RULES:
+- decision MUST be: APPROVE, DECLINE, or REFER (all caps)
+  * Use REFER if ANY critical customer information is missing from the application:
+    - credit_score (required for all applicants)
+    - occupation (required for all applicants)
+    - driving_record (if auto insurance)
+    - medical_history (if health/life insurance)
+  * Use DECLINE if risk is too high based on available information
+  * Use APPROVE only if all required fields are present AND criteria are met
+- risk_tier MUST be: Low, Medium, High, or Unacceptable
+- If decision is REFER:
+  * Set additional_info_required=true
+  * List ALL missing required fields in required_fields array
+  * Provide user-friendly description for each field in field_descriptions
+- Respond with ONLY the JSON object, nothing else
 """
     
     response_text = await foundry_client.call_agent(
