@@ -65,3 +65,4 @@ htmlcov/
 
 # Documentation builds
 docs/_build/
+customer-portal/.env.production.backup

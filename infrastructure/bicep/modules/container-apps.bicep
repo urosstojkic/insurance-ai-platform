@@ -51,6 +51,12 @@ param cosmosDbEndpoint string = ''
 @description('Cosmos DB database name')
 param cosmosDbDatabaseName string = 'frontier-insurance'
 
+@description('Subnet ID for Container Apps infrastructure (for VNet integration)')
+param infrastructureSubnetId string = ''
+
+@description('Enable VNet integration')
+param enableVnetIntegration bool = true
+
 // ================================================================
 // Container Apps Environment
 // ================================================================
@@ -66,6 +72,10 @@ resource containerAppsEnvironment 'Microsoft.App/managedEnvironments@2023-05-01'
         sharedKey: listKeys(logAnalyticsWorkspaceId, '2022-10-01').primarySharedKey
       }
     }
+    vnetConfiguration: enableVnetIntegration && !empty(infrastructureSubnetId) ? {
+      infrastructureSubnetId: infrastructureSubnetId
+      internal: false
+    } : null
   }
 }
 

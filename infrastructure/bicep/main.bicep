@@ -42,6 +42,9 @@ param enableContainerApps bool = true
 @description('Enable customer portal deployment (Azure Static Web Apps)')
 param enableCustomerPortal bool = true
 
+@description('Enable VNet integration and Private Endpoints')
+param enablePrivateNetworking bool = true
+
 @description('Static Web App SKU (Free or Standard)')
 @allowed([
   'Free'
@@ -88,6 +91,7 @@ var namingConvention = {
   containerAppsEnv: '${resourcePrefix}-cae-${environment}'
   containerApp: '${resourcePrefix}-app-${environment}'
   staticWebApp: '${resourcePrefix}-portal-${environment}'
+  vnet: '${resourcePrefix}-vnet-${environment}'
 }
 
 // ================================================================
@@ -107,6 +111,19 @@ resource resourceGroup 'Microsoft.Resources/resourceGroups@2021-04-01' = {
 // ================================================================
 // Modules
 // ================================================================
+
+// Virtual Network (for private connectivity)
+module vnet 'modules/vnet.bicep' = if (enablePrivateNetworking) {
+  scope: resourceGroup
+  name: 'vnet-deployment'
+  params: {
+    vnetName: namingConvention.vnet
+    location: location
+    addressPrefix: '10.0.0.0/16'
+    containerAppsSubnetPrefix: '10.0.0.0/23'
+    privateEndpointsSubnetPrefix: '10.0.2.0/24'
+  }
+}
 
 // Log Analytics Workspace (for Application Insights)
 module logAnalytics 'modules/log-analytics.bicep' = if (enableApplicationInsights) {
@@ -140,7 +157,13 @@ module cosmosDB 'modules/cosmos-db.bicep' = if (enableCosmosDB) {
     accountName: namingConvention.cosmosAccount
     location: location
     databaseName: 'frontier-insurance'
+    publicNetworkAccess: enablePrivateNetworking ? 'Disabled' : 'Enabled'
+    enablePrivateEndpoint: enablePrivateNetworking
+    privateEndpointSubnetId: enablePrivateNetworking ? vnet.outputs.privateEndpointsSubnetId : ''
   }
+  dependsOn: [
+    vnet
+  ]
 }
 
 // Azure SQL Database
@@ -236,9 +259,12 @@ module containerApps 'modules/container-apps.bicep' = if (enableContainerApps) {
     aiFundryBaseUrl: aiFundryBaseUrl
     cosmosDbEndpoint: enableCosmosDB ? cosmosDB.outputs.endpoint : ''
     cosmosDbDatabaseName: 'frontier-insurance'
+    enableVnetIntegration: enablePrivateNetworking
+    infrastructureSubnetId: enablePrivateNetworking ? vnet.outputs.containerAppsSubnetId : ''
   }
   dependsOn: [
     keyVault
+    vnet
   ]
 }
 
@@ -276,6 +302,8 @@ output applicationInsightsConnectionString string = enableApplicationInsights ? 
 output containerAppUrl string = enableContainerApps ? containerApps!.outputs.containerAppUrl : ''
 output containerAppFqdn string = enableContainerApps ? containerApps!.outputs.containerAppFqdn : ''
 output containerAppIdentityPrincipalId string = enableContainerApps ? containerApps!.outputs.containerAppIdentityPrincipalId : ''
+output vnetId string = enablePrivateNetworking ? vnet!.outputs.vnetId : ''
+output vnetName string = enablePrivateNetworking ? vnet!.outputs.vnetName : ''
 
 // ================================================================
 // Deployment Instructions

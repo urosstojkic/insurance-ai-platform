@@ -79,6 +79,26 @@ deploy_infrastructure() {
     log_info "Location: $LOCATION"
     log_info "Resource Prefix: $RESOURCE_PREFIX"
     
+    # Prompt for private networking
+    log_warn ""
+    log_warn "Private Networking Configuration:"
+    log_warn "  - Enables VNet integration for Container Apps"
+    log_warn "  - Creates Private Endpoint for Cosmos DB"
+    log_warn "  - Disables public access to Cosmos DB"
+    log_warn "  - Additional cost: ~\$10/month"
+    log_warn ""
+    read -p "Enable private networking? (y/n) [y]: " -n 1 -r
+    echo
+    ENABLE_PRIVATE_NETWORKING=${REPLY:-y}
+    
+    if [[ $ENABLE_PRIVATE_NETWORKING =~ ^[Yy]$ ]]; then
+        ENABLE_PRIVATE_NETWORKING_PARAM=true
+        log_info "Private networking will be enabled"
+    else
+        ENABLE_PRIVATE_NETWORKING_PARAM=false
+        log_warn "Private networking will be disabled (not recommended for production)"
+    fi
+    
     # Deploy main Bicep template
     DEPLOYMENT_NAME="frontier-insurance-${ENVIRONMENT}-$(date +%Y%m%d-%H%M%S)"
     
@@ -94,7 +114,8 @@ deploy_infrastructure() {
             resourcePrefix="$RESOURCE_PREFIX" \
             enableCosmosDB=true \
             enableAzureSQL=false \
-            enableApplicationInsights=true
+            enableApplicationInsights=true \
+            enablePrivateNetworking=$ENABLE_PRIVATE_NETWORKING_PARAM
     
     if [ $? -eq 0 ]; then
         log_info "Deployment completed successfully!"

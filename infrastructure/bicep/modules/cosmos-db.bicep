@@ -13,6 +13,15 @@ param databaseName string
 ])
 param consistencyLevel string = 'Session'
 
+@description('Enable public network access')
+param publicNetworkAccess string = 'Disabled'
+
+@description('Subnet ID for private endpoint')
+param privateEndpointSubnetId string = ''
+
+@description('Enable private endpoint')
+param enablePrivateEndpoint bool = true
+
 resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2023-04-15' = {
   name: accountName
   location: location
@@ -31,6 +40,8 @@ resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2023-04-15' = {
     ]
     enableAutomaticFailover: false
     enableMultipleWriteLocations: false
+    publicNetworkAccess: publicNetworkAccess
+    networkAclBypass: 'AzureServices'
   }
 }
 
@@ -83,6 +94,73 @@ resource container 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/container
   }
 }]
 
+// ================================================================
+// Private Endpoint
+// ================================================================
+
+resource privateEndpoint 'Microsoft.Network/privateEndpoints@2023-05-01' = if (enablePrivateEndpoint && !empty(privateEndpointSubnetId)) {
+  name: '${accountName}-pe'
+  location: location
+  properties: {
+    subnet: {
+      id: privateEndpointSubnetId
+    }
+    privateLinkServiceConnections: [
+      {
+        name: '${accountName}-pe-connection'
+        properties: {
+          privateLinkServiceId: cosmosAccount.id
+          groupIds: [
+            'Sql'
+          ]
+        }
+      }
+    ]
+  }
+}
+
+// ================================================================
+// Private DNS Zone
+// ================================================================
+
+resource privateDnsZone 'Microsoft.Network/privateDnsZones@2020-06-01' = if (enablePrivateEndpoint && !empty(privateEndpointSubnetId)) {
+  name: 'privatelink.documents.azure.com'
+  location: 'global'
+}
+
+resource privateDnsZoneGroup 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups@2023-05-01' = if (enablePrivateEndpoint && !empty(privateEndpointSubnetId)) {
+  name: 'default'
+  parent: privateEndpoint
+  properties: {
+    privateDnsZoneConfigs: [
+      {
+        name: 'privatelink-documents-azure-com'
+        properties: {
+          privateDnsZoneId: privateDnsZone.id
+        }
+      }
+    ]
+  }
+}
+
+// Link Private DNS Zone to VNet
+resource privateDnsZoneVnetLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2020-06-01' = if (enablePrivateEndpoint && !empty(privateEndpointSubnetId)) {
+  name: 'vnet-link'
+  parent: privateDnsZone
+  location: 'global'
+  properties: {
+    registrationEnabled: false
+    virtualNetwork: {
+      id: split(privateEndpointSubnetId, '/subnets/')[0]
+    }
+  }
+}
+
+// ================================================================
+// Outputs
+// ================================================================
+
 output endpoint string = cosmosAccount.properties.documentEndpoint
 output accountName string = cosmosAccount.name
 output databaseName string = database.name
+output privateEndpointId string = enablePrivateEndpoint && !empty(privateEndpointSubnetId) ? privateEndpoint.id : ''
