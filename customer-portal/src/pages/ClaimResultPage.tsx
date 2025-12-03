@@ -99,6 +99,7 @@ export default function ClaimResultPage() {
   const result = workflow.output_data || {};
   const decision = result.decision || result.settlement?.decision;
   const isDenied = decision === 'DENY' || decision === 'DENIED';
+  const isInvestigate = decision === 'INVESTIGATE';
   const denialReason = result.settlement?.denial_reason || result.denial_reason;
 
   return (
@@ -146,6 +147,83 @@ export default function ClaimResultPage() {
                       <li>Contact our claims department if you have questions</li>
                       <li>You may appeal this decision within 30 days</li>
                     </ul>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Investigation Banner */}
+        {!isDenied && isInvestigate && (
+          <Card className="border-yellow-400 bg-yellow-50">
+            <CardContent className="py-6">
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-yellow-100 flex items-center justify-center">
+                    <AlertTriangle className="w-7 h-7 text-yellow-600" />
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-yellow-900 mb-2">Claim Under Investigation</h3>
+                  <p className="text-yellow-800 mb-3">
+                    Your claim requires additional investigation before we can make a settlement decision. Payment is on hold until the investigation is complete.
+                  </p>
+                  
+                  {result.settlement?.reason && (
+                    <div className="bg-white/60 rounded-lg p-3 mb-3">
+                      <p className="text-sm font-medium text-yellow-900 mb-1">Investigation Reason:</p>
+                      <p className="text-sm text-yellow-800">{result.settlement.reason}</p>
+                    </div>
+                  )}
+
+                  {result.fraud_score && result.fraud_score >= 60 && (
+                    <div className="bg-white/60 rounded-lg p-3 mb-3">
+                      <p className="text-sm font-medium text-yellow-900 mb-1">Fraud Risk Assessment:</p>
+                      <p className="text-sm text-yellow-800">
+                        Our fraud detection system flagged this claim for review (Risk Score: {result.fraud_score}/100). This is a routine precautionary measure to protect all policyholders.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="bg-white/60 rounded-lg p-4 mt-3">
+                    <p className="text-sm font-medium text-yellow-900 mb-2">🔍 Investigation Process:</p>
+                    <ul className="space-y-2 text-sm text-yellow-800">
+                      <li className="flex items-start gap-2">
+                        <span className="font-medium min-w-fit">1.</span>
+                        <span>A claims investigator will be assigned within <strong>1 business day</strong></span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-medium min-w-fit">2.</span>
+                        <span>Investigation typically takes <strong>5-10 business days</strong> depending on complexity</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-medium min-w-fit">3.</span>
+                        <span>You may be contacted for additional documentation, photos, or statements</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-medium min-w-fit">4.</span>
+                        <span>We may conduct site visits, interviews, or third-party verifications</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-medium min-w-fit">5.</span>
+                        <span>You'll receive a final decision via email once the investigation concludes</span>
+                      </li>
+                    </ul>
+                    
+                    <div className="mt-4 pt-3 border-t border-yellow-300">
+                      <p className="text-sm font-medium text-yellow-900">Questions about your investigation?</p>
+                      <p className="text-sm text-yellow-800 mt-1">
+                        Contact our claims investigation team at <a href="mailto:investigations@frontier-insurance.com" className="underline font-medium">investigations@frontier-insurance.com</a> or call <span className="font-medium">1-800-CLAIMS-1</span>
+                      </p>
+                      <p className="text-xs text-yellow-700 mt-2">Reference your claim number: <span className="font-mono font-medium">{workflowId}</span></p>
+                    </div>
+
+                    <div className="mt-3 pt-3 border-t border-yellow-300">
+                      <p className="text-xs text-yellow-700">
+                        <strong>Your Rights:</strong> You have the right to request status updates, provide additional evidence, and appeal the final decision if you disagree with the outcome.
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>

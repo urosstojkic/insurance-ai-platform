@@ -215,7 +215,13 @@ Fraud Assessment:
         workflow_result["settlement"] = {
             "decision": settlement_data.decision,
             "settlement_amount": settlement_data.settlement_amount,
-            "payment_method": settlement_data.payment_method
+            "payment_method": settlement_data.payment_method,
+            "denial_reason": settlement_data.denial_reason,
+            "payment_timeline": settlement_data.payment_timeline,
+            "deductible_applied": settlement_data.deductible_applied,
+            "coverage_verification": settlement_data.coverage_verification,
+            "conditions": settlement_data.conditions,
+            "customer_communication": settlement_data.customer_communication
         }
         
         # Step 4: Billing & Payment Agent (if approved)
@@ -324,7 +330,7 @@ Customer: {customer_info.get('name', 'Unknown')}
 Age: {customer_info.get('age', 'Unknown')}
 Coverage Type: {coverage_type}
 Requested Coverage: ${coverage_amount or 100000:,.0f}
-Credit Score: {customer_info.get('credit_score', 'Unknown')}
+Credit Score: {customer_info.get('creditScore', 'Unknown')}
 """
         
         # Step 1: Quote Agent
@@ -423,7 +429,12 @@ Fraud Assessment:
         workflow_result["underwriting"] = {
             "decision": underwriting_data.decision,
             "risk_tier": underwriting_data.risk_tier,
-            "risk_score": underwriting_data.risk_score
+            "risk_score": underwriting_data.risk_score,
+            "risk_factors": underwriting_data.risk_factors,
+            "conditions": underwriting_data.conditions,
+            "rationale": underwriting_data.rationale,
+            "loss_ratio_prediction": underwriting_data.loss_ratio_prediction,
+            "recommended_action": underwriting_data.recommended_action
         }
         
         # Check underwriting decision

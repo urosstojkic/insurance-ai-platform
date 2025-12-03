@@ -3,7 +3,7 @@
 """Pydantic models for Frontier Insurance agent responses and data structures."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -117,11 +117,11 @@ class ClaimSettlement(BaseModel):
     """Final claim settlement decision."""
 
     decision: Literal["APPROVE", "PARTIAL_APPROVE", "DENY", "INVESTIGATE"]
-    settlement_amount: str
-    denial_reason: str
-    payment_method: str
-    payment_timeline: str
-    deductible_applied: str
+    settlement_amount: Union[str, int]  # Can be string like "$2,800" or number like 0
+    denial_reason: Optional[str] = None  # Null for APPROVE/INVESTIGATE, required for DENY
+    payment_method: Optional[str] = None  # Null for DENY/INVESTIGATE, required for APPROVE
+    payment_timeline: Optional[str] = None  # Null for DENY, required for APPROVE/INVESTIGATE
+    deductible_applied: Union[str, int]  # Can be string like "$500" or number like 0
     coverage_verification: str
     conditions: list[str]
     customer_communication: str

@@ -23,7 +23,7 @@ class ApiClient {
   constructor() {
     this.client = axios.create({
       baseURL: getApiUrl(),
-      timeout: 30000,
+      timeout: 180000, // 3 minutes - AI agents can take time with file_search
       headers: {
         'Content-Type': 'application/json',
       },

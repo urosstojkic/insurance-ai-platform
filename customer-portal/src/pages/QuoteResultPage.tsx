@@ -90,6 +90,7 @@ export default function QuoteResultPage() {
   const quote = workflow.output_data?.quote;
   const underwriting = workflow.output_data?.underwriting;
   const isDeclined = underwriting?.decision === 'DECLINE' || quote?.risk_classification === 'Declined';
+  const isRefer = underwriting?.decision === 'REFER';
   const status = workflow.output_data?.status;
 
   return (
@@ -138,8 +139,85 @@ export default function QuoteResultPage() {
           </Card>
         )}
 
+        {/* REFER Decision Banner */}
+        {!isDeclined && isRefer && (
+          <Card className="border-yellow-400 bg-yellow-50">
+            <CardContent className="py-6">
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-yellow-100 flex items-center justify-center">
+                    <AlertTriangle className="w-7 h-7 text-yellow-600" />
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-yellow-900 mb-2">Application Under Review</h3>
+                  <p className="text-yellow-800 mb-3">
+                    Your quote requires additional review before we can provide final approval. Your policy will not start until this review is complete.
+                  </p>
+                  
+                  {underwriting?.rationale && (
+                    <div className="bg-white/60 rounded-lg p-3 mb-3">
+                      <p className="text-sm font-medium text-yellow-900 mb-1">Review Reason:</p>
+                      <p className="text-sm text-yellow-800">{underwriting.rationale}</p>
+                    </div>
+                  )}
+
+                  {underwriting?.conditions && underwriting.conditions.length > 0 && (
+                    <div className="bg-white/60 rounded-lg p-3 mb-3">
+                      <p className="text-sm font-medium text-yellow-900 mb-2">Required Information:</p>
+                      <ul className="list-disc list-inside space-y-1">
+                        {underwriting.conditions.map((condition: string, idx: number) => (
+                          <li key={idx} className="text-sm text-yellow-800">{condition}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Fallback: show recommended_action if conditions is empty */}
+                  {(!underwriting?.conditions || underwriting.conditions.length === 0) && underwriting?.recommended_action && (
+                    <div className="bg-white/60 rounded-lg p-3 mb-3">
+                      <p className="text-sm font-medium text-yellow-900 mb-1">Next Steps:</p>
+                      <p className="text-sm text-yellow-800">{underwriting.recommended_action}</p>
+                    </div>
+                  )}
+
+                  <div className="bg-white/60 rounded-lg p-4 mt-3">
+                    <p className="text-sm font-medium text-yellow-900 mb-2">⏱️ What Happens Next:</p>
+                    <ul className="space-y-2 text-sm text-yellow-800">
+                      <li className="flex items-start gap-2">
+                        <span className="font-medium min-w-fit">1.</span>
+                        <span>Our underwriting team will review your application within <strong>2-3 business days</strong></span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-medium min-w-fit">2.</span>
+                        <span>You may be contacted to provide additional documentation or information</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-medium min-w-fit">3.</span>
+                        <span>You'll receive an email notification once the review is complete</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="font-medium min-w-fit">4.</span>
+                        <span>If approved, your policy will be issued and coverage will begin</span>
+                      </li>
+                    </ul>
+                    
+                    <div className="mt-4 pt-3 border-t border-yellow-300">
+                      <p className="text-sm font-medium text-yellow-900">Need to provide information?</p>
+                      <p className="text-sm text-yellow-800 mt-1">
+                        Contact our underwriting team at <a href="mailto:underwriting@frontier-insurance.com" className="underline font-medium">underwriting@frontier-insurance.com</a> or call <span className="font-medium">1-800-FRONTIER</span>
+                      </p>
+                      <p className="text-xs text-yellow-700 mt-2">Reference your application ID: <span className="font-mono font-medium">{workflowId}</span></p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Status-based Alert Banner */}
-        {!isDeclined && status === 'declined_underwriting' && (
+        {!isDeclined && !isRefer && status === 'declined_underwriting' && (
           <Card className="border-red-300 bg-red-50">
             <CardContent className="py-6">
               <div className="flex items-center gap-3">
@@ -153,8 +231,47 @@ export default function QuoteResultPage() {
           </Card>
         )}
 
+        {/* Estimated Quote for REFER */}
+        {quote && !isDeclined && isRefer && (
+          <Card className="border-yellow-200">
+            <CardHeader>
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-6 h-6 text-yellow-600 mt-1" />
+                <div className="flex-1">
+                  <CardTitle className="text-2xl">Estimated Quote (Pending Review)</CardTitle>
+                  <CardDescription>
+                    This quote is preliminary and subject to change based on underwriting review
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium text-yellow-900">Estimated Annual Premium:</span>
+                  <span className="text-xl font-bold text-yellow-900">{quote.annual_premium}</span>
+                </div>
+                <p className="text-xs text-yellow-700">
+                  ⚠️ <strong>Important:</strong> This premium is an estimate only. Your final premium may differ based on the underwriting review and any additional information provided.
+                </p>
+              </div>
+              
+              <div className="text-sm text-muted-foreground space-y-1">
+                <div className="flex justify-between">
+                  <span>Coverage Type:</span>
+                  <span className="font-medium">{quote.coverage_type}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Coverage Amount:</span>
+                  <span className="font-medium">{quote.coverage_amount}</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Quote Summary */}
-        {quote && !isDeclined && (
+        {quote && !isDeclined && !isRefer && (
           <Card>
             <CardHeader>
               <div className="flex items-start justify-between">
@@ -286,10 +403,16 @@ export default function QuoteResultPage() {
             <Home className="mr-2 w-4 h-4" />
             Back to Dashboard
           </Button>
-          {!isDeclined && quote && (
+          {!isDeclined && !isRefer && quote && (
             <Button size="lg" variant="default">
               <ArrowRight className="mr-2 w-4 h-4" />
               Proceed with Application
+            </Button>
+          )}
+          {isRefer && (
+            <Button size="lg" variant="outline" className="border-yellow-400 text-yellow-700 hover:bg-yellow-50" disabled>
+              <AlertTriangle className="mr-2 w-4 h-4" />
+              Awaiting Review
             </Button>
           )}
         </div>

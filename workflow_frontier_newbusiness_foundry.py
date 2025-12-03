@@ -237,6 +237,11 @@ IMPORTANT: Respond with ONLY valid JSON. ALL fields required. Use EXACT format:
 
 decision MUST be: APPROVE, DECLINE, or REFER (all caps)
 risk_tier MUST be: Low, Medium, High, or Unacceptable
+
+CRITICAL: If decision is REFER, the "conditions" array MUST contain specific items of missing information.
+Example: If credit score is missing, conditions should be: ["Provide applicant's credit score"]
+Example: If driving record is missing, conditions should be: ["Submit complete driving history for past 3 years"]
+DO NOT leave conditions empty for REFER decisions - list what information is needed!
 """
     
     response_text = await foundry_client.call_agent(
