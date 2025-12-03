@@ -242,19 +242,42 @@ function Deploy-StaticWebApp {
 
 function Configure-Environment {
     param(
-        [string]$FunctionAppUrl
+        [string]$ResourceGroupName
     )
     
     Write-Log "Configuring environment variables..." -Level Info
+    
+    # Query Azure for VNet-enabled Container App URL
+    Write-Log "Querying Container App URL from Azure..." -Level Info
+    
+    try {
+        $containerApp = az containerapp show `
+            --name "frontier-app-dev-vnet" `
+            --resource-group $ResourceGroupName `
+            --query "{fqdn:properties.configuration.ingress.fqdn}" `
+            -o json | ConvertFrom-Json
+        
+        if (-not $containerApp.fqdn) {
+            throw "Could not retrieve Container App FQDN"
+        }
+        
+        $ContainerAppUrl = "https://$($containerApp.fqdn)"
+        Write-Log "Using Container App: $ContainerAppUrl" -Level Success
+    }
+    catch {
+        Write-Log "Failed to query Container App, falling back to hardcoded URL" -Level Warning
+        $ContainerAppUrl = "https://frontier-app-dev-vnet.orangecoast-0b27717a.westus2.azurecontainerapps.io"
+    }
     
     $envFile = "$PSScriptRoot\..\customer-portal\.env.production"
     
     $envContent = @"
 # Azure Production Configuration
 # Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+# API Backend: VNet-enabled Container App with private endpoint to Cosmos DB
 
 VITE_API_MODE=azure
-VITE_AZURE_API_URL=$FunctionAppUrl
+VITE_AZURE_API_URL=$ContainerAppUrl
 "@
     
     Set-Content -Path $envFile -Value $envContent -Force
@@ -356,7 +379,7 @@ function Main {
     }
     
     # Step 4: Configure environment
-    Configure-Environment -FunctionAppUrl $deploymentConfig.FunctionAppUrl
+    Configure-Environment -ResourceGroupName $script:ResourceGroupName
     
     # Step 5: Build portal (unless skipped)
     if (!$SkipBuild) {
