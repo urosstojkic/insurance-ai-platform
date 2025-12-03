@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient } from '@/services/api.service';
-import { Shield, FileText, AlertCircle, Plus, User } from 'lucide-react';
+import { Shield, FileText, AlertCircle, Plus, User, CheckCircle, XCircle, Search, Clock } from 'lucide-react';
 import type { Policy, Claim } from '@/types/api.types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { DashboardSkeleton } from '@/components/DashboardSkeleton';
@@ -61,15 +61,40 @@ export default function Dashboard() {
 
   const getStatusBadge = (status: string) => {
     const styles = {
-      active: 'bg-green-100 text-green-800',
-      pending: 'bg-yellow-100 text-yellow-800',
-      expired: 'bg-gray-100 text-gray-800',
-      cancelled: 'bg-red-100 text-red-800',
-      processing: 'bg-blue-100 text-blue-800',
-      approved: 'bg-green-100 text-green-800',
-      denied: 'bg-red-100 text-red-800',
+      active: 'bg-green-100 text-green-800 border-green-200',
+      pending: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+      expired: 'bg-gray-100 text-gray-800 border-gray-200',
+      cancelled: 'bg-red-100 text-red-800 border-red-200',
+      processing: 'bg-blue-100 text-blue-800 border-blue-200',
+      approved: 'bg-green-100 text-green-800 border-green-200',
+      denied: 'bg-red-100 text-red-800 border-red-200',
+      investigating: 'bg-yellow-100 text-yellow-800 border-yellow-200',
     };
-    return styles[status.toLowerCase() as keyof typeof styles] || 'bg-gray-100 text-gray-800';
+    return styles[status.toLowerCase() as keyof typeof styles] || 'bg-gray-100 text-gray-800 border-gray-200';
+  };
+
+  const getStatusIcon = (status: string) => {
+    const iconClass = "w-4 h-4";
+    switch (status.toLowerCase()) {
+      case 'approved':
+        return <CheckCircle className={`${iconClass} text-green-600`} />;
+      case 'denied':
+        return <XCircle className={`${iconClass} text-red-600`} />;
+      case 'investigating':
+        return <Search className={`${iconClass} text-yellow-600`} />;
+      case 'processing':
+        return <Clock className={`${iconClass} text-blue-600`} />;
+      case 'active':
+        return <CheckCircle className={`${iconClass} text-green-600`} />;
+      case 'pending':
+        return <Clock className={`${iconClass} text-yellow-600`} />;
+      case 'expired':
+        return <XCircle className={`${iconClass} text-gray-600`} />;
+      case 'cancelled':
+        return <XCircle className={`${iconClass} text-red-600`} />;
+      default:
+        return <Clock className={`${iconClass} text-gray-600`} />;
+    }
   };
 
   if (isLoading) {
@@ -173,15 +198,18 @@ export default function Dashboard() {
                 <Card key={policy.id} className="hover:shadow-lg transition-shadow">
                   <CardHeader>
                     <div className="flex items-start justify-between">
-                      <div>
+                      <div className="flex-1">
                         <CardTitle className="text-lg">{policy.coverage_type} Insurance</CardTitle>
-                        <CardDescription className="font-mono text-xs">
+                        <CardDescription className="font-mono text-xs mt-1">
                           {policy.policy_number}
                         </CardDescription>
                       </div>
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusBadge(policy.status)}`}>
-                        {policy.status}
-                      </span>
+                      <div className="flex flex-col items-end gap-2">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${getStatusBadge(policy.status)}`}>
+                          {getStatusIcon(policy.status)}
+                          {policy.status.toUpperCase()}
+                        </span>
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent>
@@ -240,16 +268,19 @@ export default function Dashboard() {
                 <Card key={claim.id} className="hover:shadow-lg transition-shadow cursor-pointer"
                       onClick={() => navigate(`/claim-result/${claim.claim_number}`)}>
                   <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1">
                         <CardTitle className="text-lg">Claim {claim.claim_number}</CardTitle>
                         <CardDescription className="mt-1">
                           Policy: {claim.policy_number}
                         </CardDescription>
                       </div>
-                      <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadge(claim.status)}`}>
-                        {claim.status}
-                      </span>
+                      <div className="flex flex-col items-end gap-2">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${getStatusBadge(claim.status)}`}>
+                          {getStatusIcon(claim.status)}
+                          {claim.status}
+                        </span>
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent>
@@ -276,7 +307,13 @@ export default function Dashboard() {
                       {claim.fraud_score !== undefined && (
                         <div>
                           <span className="text-muted-foreground block">Fraud Score:</span>
-                          <span className="font-medium">{claim.fraud_score}/100</span>
+                          <span className={`font-medium ${
+                            claim.fraud_score >= 80 ? 'text-red-600' : 
+                            claim.fraud_score >= 60 ? 'text-yellow-600' : 
+                            'text-green-600'
+                          }`}>
+                            {claim.fraud_score}/100
+                          </span>
                         </div>
                       )}
                     </div>

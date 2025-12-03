@@ -1212,6 +1212,18 @@ async def get_customer_policies(customer_id: str):
                 if isinstance(annual_premium, str):
                     annual_premium = float(annual_premium.replace("$", "").replace(",", ""))
                 
+                # Extract decision from underwriting (not from quote)
+                underwriting = output_data.get("underwriting", {})
+                decision = underwriting.get("decision", "")
+                
+                # Determine policy status based on decision
+                if decision == "REFER" or decision == "INVESTIGATE":
+                    policy_status = "pending"
+                elif decision == "DENY":
+                    policy_status = "cancelled"
+                else:  # APPROVE or no decision
+                    policy_status = "active"
+                
                 policy = {
                     "id": workflow.get("workflow_id", ""),
                     "policy_number": workflow.get("workflow_id", "")[:12].upper(),
@@ -1219,10 +1231,11 @@ async def get_customer_policies(customer_id: str):
                     "coverage_type": input_data.get("coverage_type", "auto"),
                     "coverage_amount": input_data.get("coverage_amount", 0),
                     "annual_premium": annual_premium,
-                    "status": "active",
+                    "status": policy_status,
                     "effective_date": workflow.get("created_at", ""),
                     "expiration_date": None,
                     "created_at": workflow.get("created_at", ""),
+                    "decision": decision if decision else None,
                 }
                 policies.append(policy)
         
@@ -1268,35 +1281,32 @@ async def get_customer_claims(customer_id: str):
             output_data = workflow.get("output_data", {})
             
             if workflow.get("status") == "completed" and output_data:
+                # Extract decision from settlement
+                settlement = output_data.get("settlement", {})
+                decision_str = settlement.get("decision", "")
+                
+                # Extract fraud score
+                fraud = output_data.get("fraud", {})
+                fraud_score = fraud.get("fraud_risk_score")
+                
                 # Map decision to status
                 status_map = {
                     "APPROVE": "approved",
                     "PARTIAL_APPROVE": "approved",
                     "DENY": "denied",
-                    "INVESTIGATE": "processing"
+                    "INVESTIGATE": "investigating"
                 }
                 
-                # decision can be a string or dict, handle both
-                decision_value = output_data.get("decision", "")
-                if isinstance(decision_value, dict):
-                    decision_str = decision_value.get("decision", "")
-                else:
-                    decision_str = decision_value
-                
-                # Extract settlement amount - handle both numeric and text values
-                settlement_amount_raw = output_data.get("settlement_amount", "0")
-                settlement_amount = 0
-                
-                if isinstance(settlement_amount_raw, (int, float)):
-                    settlement_amount = float(settlement_amount_raw)
-                elif isinstance(settlement_amount_raw, str):
-                    # Try to parse as currency first
+                # Extract settlement amount from settlement object
+                settlement_amount = settlement.get("settlement_amount", 0)
+                if isinstance(settlement_amount, str):
                     try:
-                        cleaned = settlement_amount_raw.replace("$", "").replace(",", "").strip()
+                        cleaned = settlement_amount.replace("$", "").replace(",", "").strip()
                         settlement_amount = float(cleaned)
-                    except ValueError:
-                        # If it's text like "Pending further investigation", leave as 0
+                    except (ValueError, AttributeError):
                         settlement_amount = 0
+                elif not isinstance(settlement_amount, (int, float)):
+                    settlement_amount = 0
                 
                 claim = {
                     "id": workflow.get("workflow_id", ""),
@@ -1307,7 +1317,8 @@ async def get_customer_claims(customer_id: str):
                     "estimated_amount": input_data.get("estimated_amount", 0),
                     "settlement_amount": settlement_amount,
                     "status": status_map.get(decision_str, "processing"),
-                    "fraud_score": output_data.get("fraud_score"),
+                    "decision": decision_str if decision_str else None,
+                    "fraud_score": fraud_score,
                     "created_at": workflow.get("created_at", ""),
                 }
                 claims.append(claim)

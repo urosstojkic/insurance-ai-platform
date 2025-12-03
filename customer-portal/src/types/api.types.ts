@@ -92,6 +92,7 @@ export interface Policy {
   expiration_date?: string;
   status: 'active' | 'pending' | 'expired' | 'cancelled';
   created_at: string;
+  decision?: string;
 }
 
 export interface WorkflowResponse {
