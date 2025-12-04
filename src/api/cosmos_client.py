@@ -9,6 +9,7 @@ import os
 from typing import Any, Dict, List, Optional
 
 from azure.cosmos import CosmosClient, PartitionKey
+from azure.cosmos import exceptions
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.identity import DefaultAzureCredential
 
@@ -110,9 +111,12 @@ class FrontierCosmosClient:
             Created customer document
         """
         try:
-            # Ensure required fields
+            # Ensure required fields - id and customer_id (partition key)
+            email = customer_data.get("email")
             if "id" not in customer_data:
-                customer_data["id"] = customer_data.get("email")
+                customer_data["id"] = email
+            if "customer_id" not in customer_data:
+                customer_data["customer_id"] = email  # Partition key
             
             # Add metadata
             customer_data["entity_type"] = "customer"
@@ -145,16 +149,23 @@ class FrontierCosmosClient:
             Customer document or None if not found
         """
         try:
-            result = self.customers.read_item(
-                item=customer_id,
-                partition_key=customer_id
-            )
-            logger.info(f"Retrieved customer: {customer_id}")
-            return result
+            # Use query instead of point read to handle items with different partition key values
+            query = "SELECT * FROM c WHERE c.id = @customer_id"
+            parameters = [{"name": "@customer_id", "value": customer_id}]
             
-        except CosmosResourceNotFoundError:
-            logger.warning(f"Customer not found: {customer_id}")
-            return None
+            items = list(self.customers.query_items(
+                query=query,
+                parameters=parameters,
+                enable_cross_partition_query=True
+            ))
+            
+            if items:
+                logger.info(f"Retrieved customer: {customer_id}")
+                return items[0]
+            else:
+                logger.warning(f"Customer not found: {customer_id}")
+                return None
+            
         except Exception as e:
             logger.error(f"Error retrieving customer: {str(e)}")
             raise

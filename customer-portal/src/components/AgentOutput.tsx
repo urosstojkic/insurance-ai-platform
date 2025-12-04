@@ -8,6 +8,18 @@ interface AgentOutputProps {
 export function AgentOutput({ agentName, outputData }: AgentOutputProps) {
   if (!outputData) return null;
 
+  // Helper to format currency values - avoid double $ signs
+  const formatCurrency = (value: any): string => {
+    if (value === null || value === undefined) return '';
+    const strValue = String(value);
+    // If already starts with $, return as-is
+    if (strValue.startsWith('$')) return strValue;
+    // If it's a number, format it
+    if (typeof value === 'number') return `$${value.toLocaleString()}`;
+    // Otherwise just add $ prefix
+    return `$${strValue}`;
+  };
+
   // Helper to render key-value pairs in a clean format
   const renderKeyValue = (key: string, value: any, icon?: React.ReactNode) => {
     if (value === null || value === undefined) return null;
@@ -57,19 +69,41 @@ export function AgentOutput({ agentName, outputData }: AgentOutputProps) {
 
     // Quote Agent - show pricing details
     if (agentType.includes('quote') || agentType.includes('pricing')) {
+      // Support multiple premium field names
+      const annualPremium = outputData.premium || outputData.annual_premium || outputData.final_annual_premium;
+      const monthlyPremium = outputData.monthly_premium || outputData.final_monthly_premium;
+      const basePremium = outputData.base_premium;
+      
       return (
         <div className="space-y-2">
-          {outputData.premium && (
+          {annualPremium && (
             <div className="flex items-center gap-2 p-2 bg-blue-50 rounded-lg">
               <DollarSign className="w-4 h-4 text-blue-600" />
               <div>
                 <div className="text-xs text-gray-600">Annual Premium</div>
-                <div className="text-lg font-bold text-blue-900">${outputData.premium.toLocaleString()}</div>
+                <div className="text-lg font-bold text-blue-900">{formatCurrency(annualPremium)}</div>
               </div>
             </div>
           )}
-          {outputData.coverage_amount && renderKeyValue('coverage_amount', `$${outputData.coverage_amount.toLocaleString()}`, <Shield className="w-3 h-3 text-blue-600" />)}
-          {outputData.deductible && renderKeyValue('deductible', `$${outputData.deductible.toLocaleString()}`, <FileText className="w-3 h-3 text-gray-600" />)}
+          {monthlyPremium && renderKeyValue('monthly_premium', formatCurrency(monthlyPremium), <DollarSign className="w-3 h-3 text-blue-600" />)}
+          {basePremium && renderKeyValue('base_premium', formatCurrency(basePremium), <DollarSign className="w-3 h-3 text-gray-600" />)}
+          {outputData.coverage_amount && renderKeyValue('coverage_amount', formatCurrency(outputData.coverage_amount), <Shield className="w-3 h-3 text-blue-600" />)}
+          {outputData.deductible && renderKeyValue('deductible', formatCurrency(outputData.deductible), <FileText className="w-3 h-3 text-gray-600" />)}
+          {outputData.discounts_applied && Array.isArray(outputData.discounts_applied) && (
+            <div className="mt-2">
+              <div className="text-xs font-medium text-gray-600 mb-1">Discounts Applied:</div>
+              <ul className="space-y-1">
+                {outputData.discounts_applied.map((discount: string, idx: number) => (
+                  <li key={idx} className="text-sm flex items-start gap-2">
+                    <span className="text-green-500 mt-0.5">✓</span>
+                    <span>{discount}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {outputData.total_discount_percentage && renderKeyValue('total_discount', `${outputData.total_discount_percentage}%`)}
+          {outputData.price_competitiveness && renderKeyValue('price_competitiveness', outputData.price_competitiveness)}
           {outputData.decision && (
             <div className="mt-2">
               {getStatusBadge(outputData.decision)}

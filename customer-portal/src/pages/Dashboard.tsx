@@ -24,8 +24,8 @@ export default function Dashboard() {
       const customerData = JSON.parse(storedCustomer);
       setCustomer(customerData);
     } else {
-      // Redirect to registration if no customer found
-      navigate('/register');
+      // Redirect to sign-in if no customer found
+      navigate('/signin');
       return;
     }
   }, [navigate]);
@@ -56,7 +56,9 @@ export default function Dashboard() {
 
   const handleLogout = () => {
     localStorage.removeItem('currentCustomer');
-    navigate('/register');
+    // Clear demo access and redirect to gate
+    sessionStorage.removeItem('demoAccess');
+    navigate('/');
   };
 
   const getStatusBadge = (status: string) => {
@@ -195,7 +197,8 @@ export default function Dashboard() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {policies.map((policy) => (
-                <Card key={policy.id} className="hover:shadow-lg transition-shadow">
+                <Card key={policy.id} className="hover:shadow-lg transition-shadow cursor-pointer"
+                      onClick={() => navigate(`/quote-result/${policy.id}`)}>
                   <CardHeader>
                     <div className="flex items-start justify-between">
                       <div className="flex-1">

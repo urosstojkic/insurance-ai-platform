@@ -7,9 +7,9 @@
 
 param(
     [string]$ResourceGroup = "frontier-insurance-dev-rg",
-    [string]$ContainerAppName = "frontier-app-dev",
+    [string]$ContainerAppName = "frontier-app-dev-vnet",
     [string]$AcrName = "frontieracr5117",
-    [string]$ImageName = "frontier-insurance"
+    [string]$ImageName = "frontier-app-dev-vnet"
 )
 
 $ErrorActionPreference = "Stop"
